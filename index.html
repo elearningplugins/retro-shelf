@@ -51,8 +51,16 @@
   .card .meta { padding: 8px 10px 10px; }
   .card .title { font-size: 14px; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .card .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .card .stats { font-size: 12px; color: var(--muted); margin-top: 3px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .card .stats .rating { color: var(--accent); }
   .card .star { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: var(--muted); font-size: 17px; line-height: 32px; padding: 0; }
   .card .star[aria-pressed="true"] { color: var(--accent); }
+  .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 14px 0 0; font-size: 15px; }
+  .crumbs button { border: 0; background: none; padding: 4px 2px; color: var(--accent); font-weight: 600; }
+  .crumbs span.sep { color: var(--muted); }
+  .crumbs span.here { padding: 4px 2px; font-weight: 600; }
+  .card.coll .thumb { object-fit: contain; background: #0b0a12; image-rendering: auto; }
+  .card.coll .stats { color: var(--text); }
   .more { display: block; margin: 20px auto 0; padding: 12px 22px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); }
   .note { color: var(--muted); font-size: 14px; margin: 18px 0; }
   .note a { color: var(--accent); }
@@ -64,6 +72,7 @@
   #playerBar:hover, #playerBar:focus-within, #playerBar.awake { opacity: 1; }
   #playerBar button, #playerBar a { width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(30,28,48,.9); color: #fff; font-size: 18px; display: grid; place-items: center; text-decoration: none; }
   #playerBar #pStar[aria-pressed="true"] { color: var(--accent); }
+  #playerBar [hidden] { display: none; }
   #playerBar #pTouch[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
   .pad { position: absolute; display: none; z-index: 1; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #player.touch .pad.show { display: grid; }
@@ -94,6 +103,7 @@
     <input id="q" type="search" placeholder="Search games, or paste an archive.org link" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
     <select id="sort" aria-label="Sort">
       <option value="downloads desc">Popular</option>
+      <option value="rating">Top rated</option>
       <option value="titleSorter asc">A–Z</option>
       <option value="year asc">Oldest</option>
       <option value="year desc">Newest</option>
@@ -102,11 +112,13 @@
   <div class="chips" id="chips" role="group" aria-label="Platform"></div>
 </header>
 <main>
+  <nav class="crumbs" id="crumbs" aria-label="Collection path" hidden></nav>
   <section id="mine"></section>
+  <section id="collections"></section>
   <h2 id="resultsHead"><span>Results</span><small id="count"></small></h2>
   <div class="grid" id="results"></div>
   <button class="more" id="more" hidden>Load more</button>
-  <p class="note">Games stream from the <a href="https://archive.org/details/softwarelibrary" target="_blank" rel="noopener">Internet Archive Software Library</a>. Tap a game, then tap inside it to start. Carmen Sandiego games open with touch controls and an on-screen keyboard (⌨︎); other DOS games can turn them on with 🎮. Games on other platforms need a Bluetooth or Magic Keyboard on iPad. Tip: in Safari, Share → Add to Home Screen opens Retro Shelf without browser bars, and doing it while a game is open makes an icon for that game.</p>
+  <p class="note">Games stream from the <a href="https://archive.org/details/softwarelibrary" target="_blank" rel="noopener">Internet Archive Software Library</a>. Ratings are archive.org's own reviews. Tap a game, then tap inside it to start. Carmen Sandiego games open with touch controls and an on-screen keyboard (⌨︎); other DOS games can turn them on with 🎮. Games on other platforms need a Bluetooth or Magic Keyboard on iPad. Tip: in Safari, Share → Add to Home Screen opens Retro Shelf without browser bars, and doing it while a game is open makes an icon for that game.</p>
 </main>
 
 <div id="player" aria-hidden="true">
@@ -136,8 +148,10 @@
 </div>
 <div class="toast" id="toast"></div>
 
+<script src="filter.js"></script>
 <script>
 const PLATFORMS = [
+  { id: 'all', label: 'Everything playable', q: 'collection:emulation AND -collection:emularity' },
   { id: 'dos', label: 'MS-DOS games', q: 'collection:softwarelibrary_msdos_games' },
   { id: 'dosall', label: 'All MS-DOS', q: 'collection:softwarelibrary_msdos' },
   { id: 'win3', label: 'Windows 3.x', q: 'collection:softwarelibrary_win3_games' },
@@ -146,7 +160,6 @@ const PLATFORMS = [
   { id: 'c64', label: 'Commodore 64', q: 'collection:softwarelibrary_c64_games' },
   { id: 'amiga', label: 'Amiga', q: 'collection:softwarelibrary_amiga_games' },
   { id: 'kids', label: 'Kids', q: 'collection:softwarelibrary_kids' },
-  { id: 'all', label: 'Everything playable', q: 'collection:emulation' },
 ];
 const ROWS = 48;
 const API = 'https://archive.org/advancedsearch.php';
@@ -157,7 +170,7 @@ const store = {
   set(key, value) { localStorage.setItem(key, JSON.stringify(value)); },
 };
 
-const state = { platform: localStorage.getItem('platform') || 'dos', query: '', sort: localStorage.getItem('sort') || 'downloads desc', page: 1, total: 0, seq: 0 };
+const state = { path: [], platform: localStorage.getItem('platform') || 'all', query: '', sort: localStorage.getItem('sort') || 'downloads desc', page: 1, total: 0, seq: 0 };
 
 /** Escapes Lucene query syntax so typed text is searched literally. */
 function escapeLucene(text) {
@@ -170,62 +183,72 @@ function identifierFromLink(text) {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
-/** archive.org collections that hold adult or hidden-from-search items. */
-const BLOCKED_COLLECTIONS = ['softwarelibrary_mature', 'deemphasize', 'no-preview'];
-/** Adult terms in Lucene form: a trailing * matches any ending, quotes match a phrase. */
-const BLOCKED_TERMS = ['fuck*', 'porn*', 'hentai*', 'sex', 'sexy*', 'sexual*', 'sexo*', 'sexx*', 'sextris', 'erotic*', 'eroge*', 'nude*', 'nudity', 'naked', 'nsfw', 'xxx*', 'lust', 'lustful', 'lusty', 'slut*', 'whore*', 'bitch*', 'cunt*', 'cock', 'cocks', 'pussy', 'penis*', 'vagina*', 'orgasm*', 'horny', 'lewd*', 'smut*', 'playboy*', 'playmate*', 'loli', 'lolita', 'lolicon', 'boob*', 'tits', 'titty', 'titties', 'bimbo*', 'strip', 'stripclub*', '"strip club"', 'stripper*', 'striptease', 'strippoker*', 'stripjak*', 'strip101', 'strip102', 'stiffy', 'softporn*', 'rule34', '"strip poker"', '"leisure suit"', '"larry vales"', '"custer\'s revenge"', '"dr. ruth"'];
-const BLOCKED_SUBJECTS = [...BLOCKED_TERMS, 'adult', 'mature', '18+'];
-
-function termToRegex(term) {
-  if (term.startsWith('"')) return `\\b${term.slice(1, -1).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\W+')}\\b`;
-  if (term.endsWith('*')) return `\\b${term.slice(0, -1)}`;
-  return `\\b${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\w)`;
-}
-const BLOCKED_TITLE_RE = new RegExp(BLOCKED_TERMS.map(termToRegex).join('|'), 'i');
-const BLOCKED_SUBJECT_RE = new RegExp(BLOCKED_SUBJECTS.map(termToRegex).join('|'), 'i');
-
-/** Puts a title in matchable form: underscores become spaces and "comic strip" stops counting as "strip". */
-function normalizeTitle(t) {
-  return String(t).replace(/_/g, ' ').replace(/comic\W+strip/gi, 'comic');
-}
-
-function asList(v) { return Array.isArray(v) ? v : v ? [v] : []; }
-
-/** True when an item's title, tags or collections mark it as adult content. */
-function isBlocked(doc) {
-  if (asList(doc.collection).some((c) => BLOCKED_COLLECTIONS.includes(c))) return true;
-  if (asList(doc.title).some((t) => BLOCKED_TITLE_RE.test(normalizeTitle(t))) || BLOCKED_TITLE_RE.test(normalizeTitle(doc.identifier || ''))) return true;
-  return asList(doc.subject).some((s) => String(s).split(/[;,]/).some((part) => BLOCKED_SUBJECT_RE.test(part)));
-}
-
 function buildQuery() {
   const platform = PLATFORMS.find((p) => p.id === state.platform) || PLATFORMS[0];
   const words = state.query.trim().split(/\s+/).filter(Boolean).map(escapeLucene);
-  let q = `${platform.q} AND mediatype:software`;
+  const inside = state.path.length ? `collection:${state.path[state.path.length - 1].id}` : platform.q;
+  let q = `${inside} AND mediatype:software`;
   if (words.length) q += ` AND (title:(${words.join(' AND ')}) OR creator:(${words.join(' AND ')}))`;
-  q += ` AND -collection:(${BLOCKED_COLLECTIONS.join(' OR ')})`;
-  q += ` AND -title:(${BLOCKED_TERMS.join(' OR ')})`;
-  q += ` AND -subject:(${BLOCKED_SUBJECTS.map((s) => (s === '18+' ? '"18+"' : s)).join(' OR ')})`;
+  q += blockedClauses();
   return q;
+}
+
+const FIELDS = ['identifier', 'title', 'year', 'creator', 'downloads', 'subject', 'avg_rating', 'num_reviews'];
+/** How many average ratings a game's score is blended with, so one 5-star review can't top the list. */
+const RATING_PRIOR = 5;
+/** Most rated games fetched at once for Top rated; archive.org has about 8,500 rated items in all. */
+const RATED_MAX = 10000;
+
+async function fetchSearch(q, rows, page, sort) {
+  const params = new URLSearchParams({ q, rows, page, output: 'json' });
+  FIELDS.forEach((f) => params.append('fl[]', f));
+  if (sort) params.append('sort[]', sort);
+  const res = await fetch(`${API}?${params}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()).response;
+}
+
+/** A game's archive.org rating on a five-star scale and how many people gave it. */
+function ratingOf(d) {
+  const count = Number(d.num_reviews ?? d.reviews) || 0;
+  const stars = Number(d.avg_rating ?? d.rating) || 0;
+  return stars && count ? { stars, count } : null;
+}
+
+/** Ranks every rated game in the search by its rating blended with the average, most trusted first. */
+async function rankedGames() {
+  const q = buildQuery();
+  if (state.ranked && state.ranked.q === q) return state.ranked.docs;
+  const response = await fetchSearch(`${q} AND num_reviews:[1 TO *]`, RATED_MAX, 1, 'num_reviews desc');
+  const docs = response.docs.filter((d) => !isBlocked(d));
+  const rated = docs.map((d) => [d, ratingOf(d)]).filter(([, r]) => r);
+  const mean = rated.reduce((sum, [, r]) => sum + r.stars, 0) / (rated.length || 1);
+  for (const [d, r] of rated) d.score = (r.count * r.stars + RATING_PRIOR * mean) / (r.count + RATING_PRIOR);
+  const ranked = rated.map(([d]) => d).sort((a, b) => b.score - a.score);
+  state.ranked = { q, docs: ranked };
+  return ranked;
 }
 
 async function search(append = false) {
   const seq = ++state.seq;
-  if (!append) { state.page = 1; $('results').innerHTML = ''; $('count').textContent = 'Searching…'; }
-  const params = new URLSearchParams({ q: buildQuery(), rows: ROWS, page: state.page, output: 'json' });
-  ['identifier', 'title', 'year', 'creator', 'downloads', 'subject'].forEach((f) => params.append('fl[]', f));
-  params.append('sort[]', state.sort);
+  if (!append) { state.page = 1; $('results').innerHTML = ''; $('count').textContent = 'Searching…'; renderCollections(); }
   try {
-    const res = await fetch(`${API}?${params}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    if (seq !== state.seq) return;
-    state.total = data.response.numFound;
-    const docs = data.response.docs.filter((d) => !isBlocked(d));
-    if (!append && !docs.length) $('results').innerHTML = '<div class="empty">No games found. Try fewer words or another platform.</div>';
+    let docs;
+    if (state.sort === 'rating') {
+      const all = await rankedGames();
+      if (seq !== state.seq) return;
+      state.total = all.length;
+      docs = all.slice((state.page - 1) * ROWS, state.page * ROWS);
+    } else {
+      const response = await fetchSearch(buildQuery(), ROWS, state.page, state.sort);
+      if (seq !== state.seq) return;
+      state.total = response.numFound;
+      docs = response.docs.filter((d) => !isBlocked(d));
+    }
+    if (!append && !docs.length) $('results').innerHTML = `<div class="empty">${state.sort === 'rating' ? 'No rated games here yet. Try Popular.' : 'No games found. Try fewer words or another platform.'}</div>`;
     docs.forEach((d) => $('results').appendChild(card(d)));
     const shown = $('results').querySelectorAll('.card').length;
-    $('count').textContent = `${shown.toLocaleString()} of ${state.total.toLocaleString()}`;
+    $('count').textContent = `${shown.toLocaleString()} of ${state.total.toLocaleString()}${state.sort === 'rating' ? ' rated' : ''}`;
     $('more').hidden = shown >= state.total;
   } catch (err) {
     if (seq !== state.seq) return;
@@ -235,18 +258,32 @@ async function search(append = false) {
 }
 
 function slim(d) {
-  return { identifier: d.identifier, title: Array.isArray(d.title) ? d.title[0] : d.title || d.identifier, year: d.year || '', creator: Array.isArray(d.creator) ? d.creator[0] : d.creator || '' };
+  return { identifier: d.identifier, title: Array.isArray(d.title) ? d.title[0] : d.title || d.identifier, year: d.year || '', creator: Array.isArray(d.creator) ? d.creator[0] : d.creator || '', rating: Number(d.avg_rating ?? d.rating) || 0, reviews: Number(d.num_reviews ?? d.reviews) || 0, views: Number(d.downloads ?? d.views) || 0 };
+}
+
+/** Shortens a count the way archive.org does, such as 1.2M or 45K. */
+function compactNumber(n) {
+  return new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+}
+
+/** A game's rating for its card, such as ★ 4.8 (13). */
+function ratingLabel(d) {
+  const r = ratingOf(d);
+  return r ? `★ ${r.stars.toFixed(1).replace(/\.0$/, '')} (${r.count.toLocaleString()})` : '';
 }
 
 function card(raw) {
   const d = slim(raw);
   const btn = document.createElement('div');
   btn.className = 'card';
-  btn.innerHTML = `<button class="open" style="all:unset;display:block;cursor:pointer"><img class="thumb" loading="lazy" alt=""><div class="meta"><div class="title"></div><div class="sub"></div></div></button><button class="star" aria-pressed="false" title="Favorite">☆</button>`;
+  btn.innerHTML = `<button class="open" style="all:unset;display:block;cursor:pointer"><img class="thumb" loading="lazy" alt=""><div class="meta"><div class="title"></div><div class="sub"></div><div class="stats"></div></div></button><button class="star" aria-pressed="false" title="Favorite">☆</button>`;
   const img = btn.querySelector('img');
   img.src = `https://archive.org/services/img/${encodeURIComponent(d.identifier)}`;
   btn.querySelector('.title').textContent = d.title;
   btn.querySelector('.sub').textContent = [d.year, d.creator].filter(Boolean).join(' · ');
+  const stats = btn.querySelector('.stats');
+  if (d.views) stats.insertAdjacentHTML('beforeend', `<span title="${d.views.toLocaleString()} views on archive.org">👁 ${compactNumber(d.views)} views</span>`);
+  if (ratingLabel(d)) stats.insertAdjacentHTML('beforeend', `<span class="rating">${ratingLabel(d)}</span>`);
   btn.querySelector('.open').addEventListener('click', () => play(d));
   const star = btn.querySelector('.star');
   syncStar(star, d.identifier);
@@ -315,9 +352,29 @@ const SCREENS = [
 let screenOptions = [];
 let screenIndex = 0;
 
-function screenChoicesFor(meta) {
+/** Emulator configs archive.org publishes; the picture is native_resolution times scale, which defaults to 2. */
+const EMULATOR_CONFIG = 'https://emularity-engine.ux-b.archive.org/';
+const moduleSizes = new Map();
+
+/** The screen size archive.org's player draws an emulator at, from its published config, or null when unknown. */
+async function moduleSize(emulator) {
+  if (!/^[\w.-]+$/.test(emulator)) return null;
+  if (!moduleSizes.has(emulator)) {
+    moduleSizes.set(emulator, fetch(`${EMULATOR_CONFIG}${emulator}.json`).then((res) => (res.ok ? res.json() : null)).then((cfg) => {
+      const [w, h] = (cfg && cfg.native_resolution) || [];
+      const scale = (cfg && cfg.scale) || 2;
+      return w > 0 && h > 0 ? [w * scale, h * scale] : null;
+    }).catch(() => null));
+  }
+  return moduleSizes.get(emulator);
+}
+
+async function screenChoicesFor(meta) {
   const match = SCREENS.find(([re]) => re.test(meta.emulator || ''));
-  if (!match) return [];
+  if (!match) {
+    const size = meta.emulator ? await moduleSize(meta.emulator) : null;
+    return size ? [size] : [];
+  }
   let sizes = match[1].slice();
   if (asList(meta.collection).some((c) => c.startsWith('softwarelibrary_win3'))) sizes = [[640, 480], ...sizes.filter(([w, h]) => !(w === 640 && h === 480))];
   return sizes;
@@ -620,10 +677,10 @@ async function play(d, fromHash = false) {
   goFullscreen();
   const meta = await fetchMeta(d.identifier);
   if (current !== d) return;
-  if (!meta || isBlocked({ ...meta, identifier: d.identifier }) || meta.mediatype !== 'software') {
+  if (!meta || isBlocked({ ...meta, identifier: d.identifier }) || isFlash(meta) || meta.mediatype !== 'software') {
     forget(d.identifier);
     renderMine();
-    toast(meta ? "That one isn't available on Retro Shelf" : "Couldn't load that game from archive.org");
+    toast(!meta ? "Couldn't load that game from archive.org" : isFlash(meta) ? "Flash games aren't on Retro Shelf" : "That one isn't available on Retro Shelf");
     if (history.state && history.state.play) history.back(); else closePlayer();
     return;
   }
@@ -631,7 +688,8 @@ async function play(d, fromHash = false) {
   const recent = store.get('recent').filter((r) => r.identifier !== d.identifier);
   recent.unshift(d);
   store.set('recent', recent.slice(0, 12));
-  screenOptions = screenChoicesFor(meta);
+  screenOptions = await screenChoicesFor(meta);
+  if (current !== d) return;
   const saved = Number(localStorage.getItem(`screen:${d.identifier}`));
   screenIndex = saved >= 0 && saved <= screenOptions.length ? saved : 0;
   await startGame(d, meta, touchModeFor(d, meta));
@@ -654,7 +712,7 @@ function closePlayer(fromHash = false) {
   $('player').setAttribute('aria-hidden', 'true');
   document.title = 'Retro Shelf';
   exitFullscreen();
-  if (!fromHash) history.pushState({}, '', location.pathname + location.search);
+  if (!fromHash) history.pushState({}, '', collectionHash(state.path));
 }
 
 /** Uses element fullscreen where Safari allows it; the fixed overlay already fills the screen otherwise. */
@@ -680,12 +738,16 @@ function wakeBar() {
   wakeTimer = setTimeout(() => $('playerBar').classList.remove('awake'), 3000);
 }
 
-function fromHash() {
+async function fromHash() {
   const params = new URLSearchParams(location.hash.slice(1));
   const id = params.get('play');
   if (id) {
     if (!current || current.identifier !== id) play({ identifier: id, title: params.get('t') || id, year: '', creator: '' }, true);
-  } else closePlayer(true);
+    return;
+  }
+  closePlayer(true);
+  const ids = (params.get('c') || '').split('/').filter(Boolean);
+  if (ids.join('/') !== state.path.map((c) => c.id).join('/')) openCollection(await pathFromIds(ids), true);
 }
 
 function toast(msg) {
@@ -694,6 +756,110 @@ function toast(msg) {
   t.style.display = 'block';
   clearTimeout(t._timer);
   t._timer = setTimeout(() => { t.style.display = 'none'; }, 3500);
+}
+
+/** Collections that hold emulator files, music-player skins or adult items rather than games to browse. */
+const HIDDEN_COLLECTIONS = ['emularity', 'winampskins', ...BLOCKED_COLLECTIONS];
+const collectionTitles = new Map();
+
+/** The archive.org collection a platform chip starts in. */
+function chipCollection() {
+  const platform = PLATFORMS.find((p) => p.id === state.platform) || PLATFORMS[0];
+  return (platform.q.match(/^collection:(\S+)/) || [])[1];
+}
+
+/** Drops the group name archive.org puts before a collection's own name, such as "Console Living Room: ". */
+function shortCollectionTitle(title) {
+  const m = String(title).match(/^[^:]+:\s*(.+)$/);
+  return m ? m[1] : String(title);
+}
+
+function isHiddenCollection(d) {
+  return HIDDEN_COLLECTIONS.includes(d.identifier) || isFlashCollection(d.identifier) || isBlocked(d) || BLOCKED_SUBJECT_RE.test(normalizeTitle(asList(d.title)[0] || ''));
+}
+
+/** Lists the collections inside the one being browsed, most viewed first, with their item counts. */
+async function renderCollections() {
+  const seq = state.seq;
+  const box = $('collections');
+  const parent = state.path.length ? state.path[state.path.length - 1].id : chipCollection();
+  if (!parent || state.query.trim()) { box.innerHTML = ''; return; }
+  try {
+    const params = new URLSearchParams({ q: `collection:${parent} AND mediatype:collection`, rows: 500, output: 'json' });
+    ['identifier', 'title', 'item_count', 'collection'].forEach((f) => params.append('fl[]', f));
+    params.append('sort[]', 'downloads desc');
+    const res = await fetch(`${API}?${params}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const docs = (await res.json()).response.docs.filter((d) => !isHiddenCollection(d) && Number(d.item_count) > 0);
+    if (seq !== state.seq) return;
+    box.innerHTML = '';
+    if (!docs.length) return;
+    const h = document.createElement('h2');
+    h.innerHTML = '<span>Collections</span><small></small>';
+    h.querySelector('small').textContent = docs.length.toLocaleString();
+    const row = document.createElement('div');
+    row.className = 'shelf';
+    for (const d of docs) {
+      const title = asList(d.title)[0] || d.identifier;
+      collectionTitles.set(d.identifier, title);
+      const c = document.createElement('button');
+      c.className = 'card coll';
+      c.innerHTML = '<img class="thumb" loading="lazy" alt=""><div class="meta"><div class="title"></div><div class="stats"></div></div>';
+      c.querySelector('img').src = `https://archive.org/services/img/${encodeURIComponent(d.identifier)}`;
+      c.querySelector('.title').textContent = shortCollectionTitle(title);
+      c.title = title;
+      c.querySelector('.stats').textContent = `${Number(d.item_count).toLocaleString()} items`;
+      c.addEventListener('click', () => openCollection([...state.path, { id: d.identifier, title }]));
+      row.appendChild(c);
+    }
+    box.append(h, row);
+  } catch {
+    if (seq === state.seq) box.innerHTML = '';
+  }
+}
+
+function renderCrumbs() {
+  const nav = $('crumbs');
+  nav.hidden = !state.path.length;
+  nav.innerHTML = '';
+  if (!state.path.length) return;
+  const platform = PLATFORMS.find((p) => p.id === state.platform) || PLATFORMS[0];
+  const steps = [{ label: platform.label, path: [] }, ...state.path.map((c, i) => ({ label: shortCollectionTitle(c.title), path: state.path.slice(0, i + 1) }))];
+  steps.forEach((step, i) => {
+    if (i) nav.insertAdjacentHTML('beforeend', '<span class="sep">›</span>');
+    const last = i === steps.length - 1;
+    const el = document.createElement(last ? 'span' : 'button');
+    el.textContent = step.label;
+    if (last) el.className = 'here';
+    else el.addEventListener('click', () => openCollection(step.path));
+    nav.appendChild(el);
+  });
+}
+
+function collectionHash(path) {
+  return path.length ? `#c=${path.map((c) => encodeURIComponent(c.id)).join('/')}` : location.pathname + location.search;
+}
+
+/** Shows the games and collections inside a collection path, adding it to history so Back returns. */
+function openCollection(path, fromHash = false) {
+  state.path = path;
+  state.ranked = null;
+  if (!fromHash) history.pushState({ c: path.map((c) => c.id) }, '', collectionHash(path));
+  renderCrumbs();
+  $('resultsHead').querySelector('span').textContent = path.length ? 'Games' : 'Results';
+  search();
+  scrollTo({ top: 0 });
+}
+
+/** Rebuilds a collection path from a #c= link, looking up titles the shelf hasn't seen. */
+async function pathFromIds(ids) {
+  return Promise.all(ids.map(async (id) => {
+    if (!collectionTitles.has(id)) {
+      const meta = await fetchMeta(id);
+      collectionTitles.set(id, (meta && asList(meta.title)[0]) || id);
+    }
+    return { id, title: collectionTitles.get(id) };
+  }));
 }
 
 function renderChips() {
@@ -708,7 +874,8 @@ function renderChips() {
       state.platform = p.id;
       localStorage.setItem('platform', p.id);
       renderChips();
-      search();
+      if (state.path.length) openCollection([]);
+      else search();
     });
     chips.appendChild(b);
   }

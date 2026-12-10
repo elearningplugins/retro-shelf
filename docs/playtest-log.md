@@ -37,7 +37,10 @@ It also notes the feelings that matter here:
 | 1. Search archive.org, play its embed full screen | `64d9cb9` | 4 | 4 | 3 | 2 |
 | 2. Picture scaled to fill the screen; adult games filtered | `4be02b4`, `9f3a876` | 5 | 5 | 4 | 8 |
 | 3. Touch mode for DOS games, Carmen Sandiego first | `ad333cf` | 7 | 7 | 8 | 7 |
-| 4. Tap mode for point-and-click games; clicks and drags that register | this commit | 8 | 8 | 8 | 9 |
+| 4. Tap mode for point-and-click games; clicks and drags that register | `04ef966` | 8 | 8 | 8 | 9 |
+| 5. Top rated sort from archive.org reviews | this commit | 8 | 8 | 9 | 9 |
+| 6. Everything playable by default; every emulator fills the screen; views on cards | this commit | 8 | 8 | 9 | 9 |
+| 7. Browse archive.org's collections; Flash removed | this commit | 9 | 8 | 9 | 9 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -103,7 +106,7 @@ Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 - Confusion: Y and N sit on the controller, but Carmen wants Enter after Y. A first-time player may wait for something to happen.
 - Frustration: with the keyboard open the picture shrinks to 59% of the height.
 
-## Build 4: Tap mode for point-and-click games; clicks and drags that register (this commit)
+## Build 4: Tap mode for point-and-click games; clicks and drags that register (`04ef966`)
 
 **From the person playing**
 - "for games like carmen, aren't they point and click games?", then "yes check deluxe and add tap mode"
@@ -147,3 +150,92 @@ Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 - Flow: no controls between you and the game in tap mode.
 - Confusion: the top bar covers the picture's top-right corner, where a tap hits the bar instead of the game. In Deluxe that's part of the photo, which you never need to tap.
 - Not checked: a game that actually uses dragging. The drag events are right, but no Carmen game needs one.
+
+## Build 5: Top rated sort from archive.org reviews (this commit)
+
+**From the person playing**
+- "can we sort the games by their ratings similar to backloggd, glitchwave, gc, infinite backlog and so forth"
+- Turned down the Twitch developer login IGDB needs: "I'm not doing that with the twich app". So the ratings are archive.org's own.
+
+**Sources considered**
+- Backloggd, Glitchwave and Infinite Backlog have no public API.
+- IGDB needs a Twitch developer login, which the user turned down.
+- Wikidata needs no login, but has review scores for only about 106 DOS games.
+- archive.org's own reviews need no login: 1,671 of 8,945 DOS games have at least one.
+
+**Changes**
+- A new **Top rated** sort. It ranks every rated game in the current platform and search. Each score is blended with the average in proportion to how few people rated it, so a single 5-star review can't top the list.
+- Cards show ratings in every sort, such as ★ 4.8 (13).
+- The adult filter moved to `filter.js`. The app's behavior is unchanged.
+
+**Checks**
+- DOS, Top rated: 1,413 rated games. The top 10 are Duke Nukem 3D, Number Munchers, Scorched Earth, The Oregon Trail, Doom 2, Master of Orion, Monkey Island 2, The Manager, Objection! and DOOM. Load more pages through them.
+- "carmen", Top rated: the 1985 original (★ 4.8 from 5) is ahead of the CD version (★ 5 from 1), which shows the blending at work.
+- Apple II, Top rated: 108 rated games, many of them cracked copies with one or two ratings.
+- Adult filter after the move: "strip poker" and "sex" return no games, and a Fuck Quest link closes without playing.
+
+**Ratings**
+- Come back 8, Fun 8, Fit 9: unchanged, since play is unchanged.
+- Ease 9: Top rated is a quicker way to find a good game than scrolling by popularity.
+
+**Feelings**
+- Curiosity: a ranked list invites "what's number 3?"
+- Confusion: on Apple II and C64, the ratings come from a handful of people, so the list is a rough guide there.
+
+## Build 6: Everything playable by default; every emulator fills the screen; views on cards (this commit)
+
+**From the person playing**
+- "default label should be 'everything playable' not ms-dos games"
+- "I noticed pitfall! 1982 doesn't go full screen"
+- "show the number of views like archive.org does under the game. that's an easy way to tell the quality"
+
+**Changes**
+- Everything playable is the default and the first chip. A platform you pick is still remembered.
+- archive.org's emulator engine and config files (the `emularity` collection) no longer show up in Everything playable. Before, they took 5 of the top 8 Popular spots.
+- Games on any emulator now fill the screen. The size comes from the config archive.org publishes for each emulator. Before, only DOS, Apple II, Mac, C64 and Amiga were scaled. Pitfall! runs on the Atari 2600 emulator, which wasn't on that list.
+- Cards show views, such as 👁 14M views, with the rating beside them.
+- Fixed: the ⌨︎ and 🎮 buttons showed in the top bar for games without touch controls, because the bar's styling overrode `hidden`.
+
+**Checks**
+- Measured archive.org's real picture sizes, and they match the formula: Atari 2600 704×446, arcade Pitfall II 512×448, Genesis 640×448, Atari 800 672×450, SNES 512×450.
+- Pitfall! (Atari 2600, 1982) fills the iPad's width in landscape (×1.70) and portrait (×1.18). Genesis and arcade Pitfall games fill the height.
+- Popular on Everything playable now starts with The Oregon Trail (14M views), Atari's Diagnostic Test Cartridge, Prince of Persia, Oregon Trail Deluxe and Wolfenstein 3D.
+- Top bar: Pitfall! shows ⤢ ☆ ⓘ ✕. Carmen shows 🎮 too, and ⌨︎ 👆 in tap mode.
+- "sex" and "leisure suit larry" still return no games on Everything playable.
+
+**Ratings**
+- Come back 8, Fun 8, Fit 9: unchanged scores. Fit now holds for consoles and arcade games, not just computers.
+- Ease 9: views make a good game quick to spot.
+
+**Feelings**
+- Curiosity: the default shelf now mixes consoles, arcade and computers.
+- Confusion: Top rated on Everything playable is led by Flash novelties and prototypes rated by a few dozen people, such as a Half-Life beta and a LEGO prototype, with dress-up and dating-sim Flash games close behind.
+
+## Build 7: Browse archive.org's collections; Flash removed (this commit)
+
+**From the person playing**
+- "I want to see groups like 'consolelivingroom' so that I can see the collections and the items from each like the sega gensis / 32x collection with 12,386 items"
+- "yes get rid of flash games"
+
+**Changes**
+- A Collections row above the games lists the collections inside the current one, most viewed first, with item counts. Tapping one goes into it. A path bar ("Everything playable › Console Living Room › Sega Genesis/32X") steps back out, and each collection has its own `#c=` link.
+- Search, Popular, A–Z, Oldest, Newest and Top rated all work inside the collection you're in.
+- Flash is gone: anything needing archive.org's Flash player (Ruffle), and the Flash collections. Shockwave kids' games filed under Flash that run in DOSBox (Blue's Clues, SpongeBob, Sesame Street) stay, and so does Heart of China, a DOS game misfiled there. A Flash link says "Flash games aren't on Retro Shelf".
+- Emulator files, Winamp skins and the mature collection are hidden from the collection list.
+
+**Checks**
+- Everything playable: 244 collections, led by Software Library, Internet Arcade, Console Living Room, MS-DOS and MS-DOS Games. No Flash, mature, emulator-file or Winamp collections.
+- Console Living Room: 41 collections and 24,692 games. Sega Genesis/32X shows 12,386 items, and inside it 12,362 games, 291 of them rated. Searching "sonic" there found 1,319.
+- Opening and closing a Genesis game returned to the same collection. Back stepped out to Console Living Room, and the path bar's first link went to the top.
+- A fresh link, `#c=softwarelibrary/softwarelibrary_msdos`, opened with the path "Everything playable › Software Library › MS-DOS" and its 12 collections (MS-DOS Games, Frostbyte Shareware, demoscene, ZZT…).
+- Flash filter: none left in Everything playable. DOS games went from 8,940 to 8,915, all removed ones Flash cartoons except Heart of China, which the DOSBox rule keeps.
+- Top rated on Everything playable no longer lists Flash games. It's still led by prototypes such as a Half-Life beta.
+
+**Ratings**
+- Come back 9: the whole archive is now browsable like a library, a reason to keep exploring.
+- Fun 8, Fit 9: unchanged.
+- Ease 9: collections make 300,000 games navigable.
+
+**Feelings**
+- Curiosity: dozens of consoles you've never heard of (Bandai Super Vision 8000, Mega Duck).
+- Confusion: some collections hold hacks, demos and BIOS files rather than games, and Genesis Top rated is led by Sonic ROM hacks.
