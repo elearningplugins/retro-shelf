@@ -3,7 +3,8 @@
 A home-screen web app for finding and playing [Internet Archive Software Library](https://archive.org/details/softwarelibrary) games full screen on an iPad.
 
 - Search everything playable on archive.org (consoles, arcade, computers and Flash), or one platform: MS-DOS, Windows 3.x, Apple II, classic Mac, Commodore 64 or Amiga. Everything playable is the default; archive.org's emulator engine files are left out.
-- **Browse collections** the way archive.org groups them, such as Console Living Room › Sega Genesis/32X (12,386 items). Each collection shows its item count and the collections inside it. A path bar steps back out, and each collection gets its own `#c=` link, so Back and Add to Home Screen work. Search, sorts and Top rated work inside the collection you're in.
+- Only items archive.org can run in the browser are listed: software with an emulator set. About a third of archive.org's "software" in its emulation collection has none.
+- **Browse collections** the way archive.org groups them, such as Console Living Room › Sega Genesis/32X (12,359 games). Each collection shows how many playable games it holds, and the collections inside it. Collections with nothing playable are hidden. A path bar steps back out, and each collection gets its own `#c=` link, so Back and Add to Home Screen work. Search, sorts and Top rated work inside the collection you're in.
 - Flash is left out: anything that needs archive.org's Flash player (Ruffle), and its Flash collections. Shockwave games filed under Flash that run in DOSBox stay, as do DOS games misfiled there (such as Heart of China). Pasted Flash links are refused. Emulator files and Winamp skins are hidden from the collection list.
 - Each game shows its views on archive.org, such as 👁 14M views, and its rating when it has one.
 - Tap a game to play its `archive.org/embed/<id>` page in a full-screen frame, without the rest of the archive.org page.
@@ -36,6 +37,10 @@ Then open http://localhost:8000.
 ## Adult and Flash filter
 
 The adult and Flash filter lives in `filter.js`: the excluded collections and words, the search-query clauses that leave them out, and the checks every game passes before it opens.
+
+## Collection counts
+
+`collections.json` holds the playable-game count of every collection under archive.org's emulation collection, so the collection row shows up instantly. Rebuild it with `node scripts/build-collections.mjs` (no login; it takes about 8 minutes). A collection missing from the file is counted live and cached on the device for a week.
 
 ## Playtests
 

@@ -40,7 +40,8 @@ It also notes the feelings that matter here:
 | 4. Tap mode for point-and-click games; clicks and drags that register | `04ef966` | 8 | 8 | 8 | 9 |
 | 5. Top rated sort from archive.org reviews | this commit | 8 | 8 | 9 | 9 |
 | 6. Everything playable by default; every emulator fills the screen; views on cards | this commit | 8 | 8 | 9 | 9 |
-| 7. Browse archive.org's collections; Flash removed | this commit | 9 | 8 | 9 | 9 |
+| 7. Browse archive.org's collections; Flash removed | `34c37c6` | 9 | 8 | 9 | 9 |
+| 8. Only playable games and collections | this commit | 9 | 8 | 9 | 9 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -211,7 +212,7 @@ Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 - Curiosity: the default shelf now mixes consoles, arcade and computers.
 - Confusion: Top rated on Everything playable is led by Flash novelties and prototypes rated by a few dozen people, such as a Half-Life beta and a LEGO prototype, with dress-up and dating-sim Flash games close behind.
 
-## Build 7: Browse archive.org's collections; Flash removed (this commit)
+## Build 7: Browse archive.org's collections; Flash removed (`34c37c6`)
 
 **From the person playing**
 - "I want to see groups like 'consolelivingroom' so that I can see the collections and the items from each like the sega gensis / 32x collection with 12,386 items"
@@ -239,3 +240,34 @@ Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 **Feelings**
 - Curiosity: dozens of consoles you've never heard of (Bandai Super Vision 8000, Mega Duck).
 - Confusion: some collections hold hacks, demos and BIOS files rather than games, and Genesis Top rated is led by Sonic ROM hacks.
+
+## Build 8: Only playable games and collections (this commit)
+
+**From the person playing**
+- "let's make sure the collections have something playalable. when I clicked on kitty corp meow mix, I get 'no games found'"
+
+**What the check found**
+- Kitty Corp - Meow Mix holds 24,056 3D model files (mediatype "data"), so no games.
+- Across archive.org's emulation collection, 331,201 items are "software" but only 213,277 have an emulator set. The rest can't run in the browser, yet Retro Shelf listed them.
+
+**Changes**
+- Searches list only software with an emulator, the items archive.org can actually run.
+- The collection row hides collections with no playable games, and each card shows its playable-game count instead of archive.org's item count.
+- `collections.json` holds those counts for all 277 collections under Everything playable (70 have no playable games). `scripts/build-collections.mjs` rebuilds it in about 8 minutes, with no login. A collection missing from the file is counted live and cached on the device for a week.
+- A link to something archive.org can't run says so instead of opening an empty player.
+- Opening a collection link no longer runs an Everything playable search first.
+
+**Checks**
+- Everything playable: 200 collections in 1.0 s, with no Kitty Corp. Software Library has 211,211 games, Console Living Room 24,239, MS-DOS 22,765.
+- Counting all 244 top-level collections live would take 90 s or more, about 1 s per count. That's why the counts live in a file.
+- Console Living Room: 40 collections. Software Library › MS-DOS: 10.
+- Ten random collections opened straight from their links, and each listed exactly the count its card showed: Frostbyte 4,237, Atari 2600 2,997, Sega Genesis/32X 12,359, Early BASIC AI Programs 138 (Eliza first), and others.
+- Everything playable now lists 190,482 games, down from 307,382.
+- "strip poker" and "sex" return no games, and the Fuck Quest link still won't open.
+
+**Ratings**
+- Come back 9, Fun 8, Fit 9: unchanged.
+- Ease 9: no more dead ends. Every collection you can tap has games, and every game listed can run.
+
+**Feelings**
+- Confusion removed: tapping a collection never leads to "No games found".

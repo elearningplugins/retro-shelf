@@ -183,11 +183,14 @@ function identifierFromLink(text) {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
+/** Items archive.org can run in the browser: software with an emulator set. */
+const PLAYABLE = 'mediatype:software AND emulator:*';
+
 function buildQuery() {
   const platform = PLATFORMS.find((p) => p.id === state.platform) || PLATFORMS[0];
   const words = state.query.trim().split(/\s+/).filter(Boolean).map(escapeLucene);
   const inside = state.path.length ? `collection:${state.path[state.path.length - 1].id}` : platform.q;
-  let q = `${inside} AND mediatype:software`;
+  let q = `${inside} AND ${PLAYABLE}`;
   if (words.length) q += ` AND (title:(${words.join(' AND ')}) OR creator:(${words.join(' AND ')}))`;
   q += blockedClauses();
   return q;
@@ -677,10 +680,10 @@ async function play(d, fromHash = false) {
   goFullscreen();
   const meta = await fetchMeta(d.identifier);
   if (current !== d) return;
-  if (!meta || isBlocked({ ...meta, identifier: d.identifier }) || isFlash(meta) || meta.mediatype !== 'software') {
+  if (!meta || isBlocked({ ...meta, identifier: d.identifier }) || isFlash(meta) || meta.mediatype !== 'software' || !meta.emulator) {
     forget(d.identifier);
     renderMine();
-    toast(!meta ? "Couldn't load that game from archive.org" : isFlash(meta) ? "Flash games aren't on Retro Shelf" : "That one isn't available on Retro Shelf");
+    toast(!meta ? "Couldn't load that game from archive.org" : isFlash(meta) ? "Flash games aren't on Retro Shelf" : !meta.emulator && meta.mediatype === 'software' && !isBlocked({ ...meta, identifier: d.identifier }) ? "archive.org can't run that one in the browser" : "That one isn't available on Retro Shelf");
     if (history.state && history.state.play) history.back(); else closePlayer();
     return;
   }
@@ -778,7 +781,41 @@ function isHiddenCollection(d) {
   return HIDDEN_COLLECTIONS.includes(d.identifier) || isFlashCollection(d.identifier) || isBlocked(d) || BLOCKED_SUBJECT_RE.test(normalizeTitle(asList(d.title)[0] || ''));
 }
 
-/** Lists the collections inside the one being browsed, most viewed first, with their item counts. */
+/** How long a collection's playable-game count is trusted before it is checked again. */
+const COUNT_TTL_MS = 7 * 24 * 3600 * 1000;
+/** Count requests in flight at once, to stay gentle on archive.org. */
+const COUNT_PARALLEL = 8;
+
+/** Playable-game counts for every collection under Everything playable, from scripts/build-collections.mjs. */
+const knownCounts = fetch('collections.json').then((res) => (res.ok ? res.json() : null)).then((data) => (data && data.playable === PLAYABLE ? data.games : {})).catch(() => ({}));
+
+/** How many games in a collection Retro Shelf can play: from collections.json, or counted live and cached on the device for a week. */
+async function playableCount(id) {
+  const known = await knownCounts;
+  if (id in known) return known[id];
+  const key = `playable:${id}`;
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (saved && Date.now() - saved.at < COUNT_TTL_MS) return saved.n;
+  } catch {}
+  const params = new URLSearchParams({ q: `collection:${id} AND ${PLAYABLE}${blockedClauses()}`, rows: 0, output: 'json' });
+  const res = await fetch(`${API}?${params}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const n = (await res.json()).response.numFound;
+  try { localStorage.setItem(key, JSON.stringify({ n, at: Date.now() })); } catch {}
+  return n;
+}
+
+/** Runs fn over items with at most `limit` running at once. */
+async function mapLimited(items, limit, fn) {
+  const results = new Array(items.length);
+  let next = 0;
+  const worker = async () => { while (next < items.length) { const i = next++; results[i] = await fn(items[i]).catch(() => null); } };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
+/** Lists the collections inside the one being browsed that hold playable games, most viewed first, with their game counts. */
 async function renderCollections() {
   const seq = state.seq;
   const box = $('collections');
@@ -790,8 +827,13 @@ async function renderCollections() {
     params.append('sort[]', 'downloads desc');
     const res = await fetch(`${API}?${params}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const docs = (await res.json()).response.docs.filter((d) => !isHiddenCollection(d) && Number(d.item_count) > 0);
+    const listed = (await res.json()).response.docs.filter((d) => !isHiddenCollection(d) && Number(d.item_count) > 0);
     if (seq !== state.seq) return;
+    if (listed.length) box.innerHTML = `<h2><span>Collections</span><small>Checking ${listed.length.toLocaleString()} for games…</small></h2>`;
+    const counts = await mapLimited(listed, COUNT_PARALLEL, (d) => playableCount(d.identifier));
+    if (seq !== state.seq) return;
+    const docs = listed.filter((d, i) => counts[i] > 0);
+    docs.forEach((d) => { d.games = counts[listed.indexOf(d)]; });
     box.innerHTML = '';
     if (!docs.length) return;
     const h = document.createElement('h2');
@@ -808,7 +850,7 @@ async function renderCollections() {
       c.querySelector('img').src = `https://archive.org/services/img/${encodeURIComponent(d.identifier)}`;
       c.querySelector('.title').textContent = shortCollectionTitle(title);
       c.title = title;
-      c.querySelector('.stats').textContent = `${Number(d.item_count).toLocaleString()} items`;
+      c.querySelector('.stats').textContent = `${d.games.toLocaleString()} ${d.games === 1 ? 'game' : 'games'}`;
       c.addEventListener('click', () => openCollection([...state.path, { id: d.identifier, title }]));
       row.appendChild(c);
     }
@@ -937,7 +979,7 @@ window.addEventListener('popstate', fromHash);
 
 renderChips();
 renderMine();
-search();
+if (!new URLSearchParams(location.hash.slice(1)).get('c')) search();
 fromHash();
 if (navigator.standalone === false && /iPad|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document && !localStorage.getItem('hintShown')) {
   localStorage.setItem('hintShown', '1');
