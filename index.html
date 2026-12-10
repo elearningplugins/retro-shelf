@@ -64,6 +64,22 @@
   #playerBar:hover, #playerBar:focus-within, #playerBar.awake { opacity: 1; }
   #playerBar button, #playerBar a { width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(30,28,48,.9); color: #fff; font-size: 18px; display: grid; place-items: center; text-decoration: none; }
   #playerBar #pStar[aria-pressed="true"] { color: var(--accent); }
+  #playerBar #pTouch[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  .pad { position: absolute; display: none; z-index: 1; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #player.touch .pad.show { display: grid; }
+  .pad button { border: 1px solid rgba(255,255,255,.18); background: rgba(40,37,62,.92); color: #fff; border-radius: 14px; font-size: 20px; font-weight: 600; padding: 0; touch-action: none; -webkit-tap-highlight-color: transparent; }
+  .pad button.down { background: var(--accent); color: var(--accent-ink); }
+  .pad button.on { background: #5a4fb0; }
+  #dpad { grid-template: repeat(3, 60px) / repeat(3, 60px); gap: 4px; }
+  #dpad button { font-size: 26px; }
+  #dpad [data-key="Up"] { grid-area: 1 / 2; } #dpad [data-key="Left"] { grid-area: 2 / 1; } #dpad [data-key="Right"] { grid-area: 2 / 3; } #dpad [data-key="Down"] { grid-area: 3 / 2; }
+  #btns { grid-template-columns: repeat(2, 56px); grid-auto-rows: 52px; gap: 8px; }
+  #btns [data-key="Enter"] { grid-column: span 2; height: 64px; font-size: 22px; }
+  #btns .kbToggle { grid-column: span 2; }
+  #kb { left: 0; right: 0; bottom: 0; padding: 6px max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); background: #0d0c16; border-top: 1px solid var(--line); grid-auto-rows: 1fr; gap: 6px; }
+  #kb .row { display: flex; gap: 6px; }
+  #kb button { flex: 1 1 0; min-width: 0; font-size: 19px; border-radius: 10px; }
+  #kb .w2 { flex-grow: 2; } #kb .w4 { flex-grow: 4; }
   .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 20px); transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line); padding: 10px 16px; border-radius: 12px; z-index: 30; font-size: 14px; display: none; max-width: 90vw; }
 </style>
 </head>
@@ -90,16 +106,32 @@
   <h2 id="resultsHead"><span>Results</span><small id="count"></small></h2>
   <div class="grid" id="results"></div>
   <button class="more" id="more" hidden>Load more</button>
-  <p class="note">Games stream from the <a href="https://archive.org/details/softwarelibrary" target="_blank" rel="noopener">Internet Archive Software Library</a>. Tap a game, then tap inside it to start. Most DOS games need a keyboard: a Bluetooth or Magic Keyboard works best on iPad. Tip: in Safari, Share → Add to Home Screen opens Retro Shelf without browser bars, and doing it while a game is open makes an icon for that game.</p>
+  <p class="note">Games stream from the <a href="https://archive.org/details/softwarelibrary" target="_blank" rel="noopener">Internet Archive Software Library</a>. Tap a game, then tap inside it to start. Carmen Sandiego games open with touch controls and an on-screen keyboard (⌨︎); other DOS games can turn them on with 🎮. Games on other platforms need a Bluetooth or Magic Keyboard on iPad. Tip: in Safari, Share → Add to Home Screen opens Retro Shelf without browser bars, and doing it while a game is open makes an icon for that game.</p>
 </main>
 
 <div id="player" aria-hidden="true">
   <div id="playerBar">
+    <button id="pTouch" aria-pressed="false" title="Touch controls" hidden>🎮</button>
     <button id="pSize" title="Change screen size">⤢</button>
     <button id="pStar" aria-pressed="false" title="Favorite">☆</button>
     <a id="pInfo" href="#" target="_blank" rel="noopener" title="Open on archive.org">ⓘ</a>
     <button id="pClose" title="Back to shelf">✕</button>
   </div>
+  <div class="pad" id="dpad" aria-label="Arrow keys">
+    <button data-key="Up" aria-label="Up">▲</button>
+    <button data-key="Left" aria-label="Left">◀</button>
+    <button data-key="Right" aria-label="Right">▶</button>
+    <button data-key="Down" aria-label="Down">▼</button>
+  </div>
+  <div class="pad" id="btns" aria-label="Buttons">
+    <button data-key="Enter">Enter</button>
+    <button data-key="Y">Y</button>
+    <button data-key="N">N</button>
+    <button data-key="Space" style="font-size:15px">Space</button>
+    <button data-key="Esc" style="font-size:15px">Esc</button>
+    <button class="kbToggle" aria-label="Show keyboard">⌨︎</button>
+  </div>
+  <div class="pad" id="kb" aria-label="Keyboard"></div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -310,6 +342,14 @@ function screenLabel() {
 }
 
 function cycleScreen() {
+  if (touch.on) {
+    const w = gameWindow();
+    const next = localStorage.getItem(`aspect:${current.identifier}`) === 'Fit' ? '4/3' : 'Fit';
+    localStorage.setItem(`aspect:${current.identifier}`, next);
+    if (w && w.dosProps) w.dosProps.setRenderAspect(next);
+    toast(next === 'Fit' ? 'Screen: stretched to fill' : 'Screen: 4:3, like the original monitor');
+    return;
+  }
   if (!current || !screenOptions.length) { toast('This emulator only has one size'); return; }
   screenIndex = (screenIndex + 1) % (screenOptions.length + 1);
   localStorage.setItem(`screen:${current.identifier}`, screenIndex);
@@ -324,6 +364,208 @@ async function fetchMeta(id) {
     return (await res.json()).result || null;
   } catch { return null; }
 }
+
+/** Games that start in touch mode until the player turns it off; other DOS games can turn it on with 🎮. */
+const TOUCH_FIRST_RE = /carmen[\W_]*sandiego/i;
+/** js-dos key codes, which follow GLFW: letters and digits are their ASCII codes. */
+const KEY_CODES = { Enter: 257, Esc: 256, Backspace: 259, Tab: 258, Space: 32, Up: 265, Down: 264, Left: 263, Right: 262, Shift: 340, Ctrl: 341, Alt: 342, ',': 44, '.': 46, '/': 47, '-': 45, ';': 59, "'": 39 };
+for (let i = 1; i <= 12; i++) KEY_CODES[`F${i}`] = 289 + i;
+function keyCode(name) { return KEY_CODES[name] || (name.length === 1 ? name.toUpperCase().charCodeAt(0) : 0); }
+/** Hardware keyboard codes (KeyboardEvent.code) for keys forwarded to the game while Retro Shelf has focus. */
+const HW_CODES = { Enter: 257, NumpadEnter: 257, Escape: 256, Backspace: 259, Tab: 258, Space: 32, ArrowUp: 265, ArrowDown: 264, ArrowLeft: 263, ArrowRight: 262, ShiftLeft: 340, ShiftRight: 344, ControlLeft: 341, ControlRight: 345, AltLeft: 342, AltRight: 346, Minus: 45, Equal: 61, Comma: 44, Period: 46, Slash: 47, Semicolon: 59, Quote: 39, BracketLeft: 91, BracketRight: 93, Backslash: 92, Backquote: 96, Delete: 261, Home: 268, End: 269, PageUp: 266, PageDown: 267, Insert: 260 };
+function hardwareCode(code) {
+  if (HW_CODES[code]) return HW_CODES[code];
+  let m = code.match(/^Key([A-Z])$/) || code.match(/^Digit(\d)$/);
+  if (m) return m[1].charCodeAt(0);
+  m = code.match(/^F(\d+)$/);
+  return m ? 289 + Number(m[1]) : 0;
+}
+const KB_ROWS = [
+  ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'Backspace:⌫'],
+  ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+  ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'Enter:Enter:w2'],
+  ['Shift:⇧:w2', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', ',', '.', '/'],
+  ['Esc:Esc', 'Tab:Tab', 'Fn:Fn', 'Space:Space:w4', 'Left:◀', 'Up:▲', 'Down:▼', 'Right:▶', 'Hide:⌨︎▾'],
+];
+
+let touch = { on: false, meta: null, kbOpen: false, shift: false, fn: false };
+
+function isDos(meta) { return /^dosbox/.test((meta && meta.emulator) || ''); }
+
+function wantsTouch(d, meta) {
+  if (!isDos(meta) || !meta.emulator_start) return false;
+  const saved = localStorage.getItem(`touch:${d.identifier}`);
+  if (saved !== null) return saved === '1';
+  return TOUCH_FIRST_RE.test(`${d.title} ${d.identifier}`);
+}
+
+/** Finds the game's zip, the file archive.org's DOSBox mounts as drive C. */
+async function findZip(id) {
+  try {
+    const res = await fetch(`https://archive.org/metadata/${encodeURIComponent(id)}/files`);
+    if (!res.ok) return null;
+    const files = (await res.json()).result || [];
+    const zips = files.filter((f) => /\.zip$/i.test(f.name) && f.source === 'original');
+    return zips.length ? zips[0].name : null;
+  } catch { return null; }
+}
+
+function gameWindow() {
+  const frame = $('frame');
+  return frame && touch.on ? frame.contentWindow : null;
+}
+
+function sendKey(code, pressed) {
+  const w = gameWindow();
+  if (w && w.ci && code) w.ci.sendKeyEvent(code, pressed);
+}
+
+/** Called by touch.html when the emulator is ready or can't start. */
+window.touchStatus = (win, state, detail) => {
+  const frame = $('frame');
+  if (!frame || frame.contentWindow !== win || !touch.on) return;
+  if (state === 'failed') {
+    toast("Touch mode couldn't start this game, so it's using archive.org's player");
+    startGame(current, touch.meta, false);
+  }
+};
+
+function buildKeyboard() {
+  const kb = $('kb');
+  kb.innerHTML = '';
+  for (const row of KB_ROWS) {
+    const div = document.createElement('div');
+    div.className = 'row';
+    for (const spec of row) {
+      const [key, label = key, cls = ''] = spec.split(':');
+      const b = document.createElement('button');
+      const name = touch.fn && /^\d$/.test(key) ? `F${key === '0' ? 10 : key}` : key;
+      b.dataset.key = name;
+      b.textContent = touch.fn && /^\d$/.test(key) ? name : label;
+      if (cls) b.className = cls;
+      if ((key === 'Shift' && touch.shift) || (key === 'Fn' && touch.fn)) b.classList.add('on');
+      div.appendChild(b);
+    }
+    kb.appendChild(div);
+  }
+}
+
+/** Width of each side column in landscape: the 188px d-pad plus a margin. */
+const PAD_COLUMN = 204;
+
+/** Places the game and its controls: side columns when wide, a strip below when tall, the keyboard under the game when open. */
+function layoutTouch() {
+  const frame = $('frame');
+  if (!frame || !touch.on) return;
+  const W = $('player').clientWidth;
+  const H = $('player').clientHeight;
+  ['dpad', 'btns', 'kb'].forEach((id) => $(id).classList.remove('show'));
+  if (touch.kbOpen) {
+    const K = Math.round(Math.min(340, Math.max(230, H * 0.4)));
+    const top = W >= H ? 0 : 60;
+    frame.style.cssText = `inset:auto;left:0;top:${top}px;width:${W}px;height:${H - K - top}px;`;
+    $('kb').style.height = `${K}px`;
+    $('kb').classList.add('show');
+    return;
+  }
+  const dpad = $('dpad').style;
+  const btns = $('btns').style;
+  if (W >= H) {
+    const G = Math.max(PAD_COLUMN, (W - (H * 4) / 3) / 2);
+    frame.style.cssText = `inset:auto;left:${G}px;top:0;width:${W - 2 * G}px;height:${H}px;`;
+    dpad.cssText = `left:${(G - 188) / 2}px;bottom:24px;`;
+    btns.cssText = `right:${(G - 120) / 2}px;bottom:24px;`;
+  } else {
+    const top = 60;
+    const gameH = Math.min(Math.round((W * 3) / 4), H - top - 260);
+    frame.style.cssText = `inset:auto;left:0;top:${top}px;width:${W}px;height:${gameH}px;`;
+    const mid = top + gameH + (H - top - gameH) / 2;
+    dpad.cssText = `left:28px;top:${mid - 100}px;`;
+    btns.cssText = `right:28px;top:${mid - 130}px;`;
+  }
+  $('dpad').classList.add('show');
+  $('btns').classList.add('show');
+}
+
+function setKeyboard(open) {
+  touch.kbOpen = open;
+  localStorage.setItem('touchKeyboard', open ? '1' : '0');
+  layoutTouch();
+}
+
+/** Presses a pad key on touch and lets go on release, so arrows can be held down. */
+function bindPad(el) {
+  const held = new Map();
+  const release = (e) => {
+    const b = held.get(e.pointerId);
+    if (!b) return;
+    held.delete(e.pointerId);
+    const code = keyCode(b.dataset.key);
+    const pressedAt = Number(b.dataset.at);
+    setTimeout(() => {
+      sendKey(code, false);
+      b.classList.remove('down');
+      if (touch.shift && b.dataset.key !== 'Shift') { touch.shift = false; sendKey(KEY_CODES.Shift, false); buildKeyboard(); }
+    }, Math.max(0, 60 - (Date.now() - pressedAt)));
+  };
+  el.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    e.preventDefault();
+    wakeBar();
+    if (b.classList.contains('kbToggle')) { setKeyboard(true); return; }
+    const key = b.dataset.key;
+    if (key === 'Hide') { setKeyboard(false); return; }
+    if (key === 'Fn') { touch.fn = !touch.fn; buildKeyboard(); return; }
+    if (key === 'Shift') { touch.shift = !touch.shift; sendKey(KEY_CODES.Shift, touch.shift); buildKeyboard(); return; }
+    b.classList.add('down');
+    b.dataset.at = Date.now();
+    try { b.setPointerCapture(e.pointerId); } catch {}
+    held.set(e.pointerId, b);
+    sendKey(keyCode(key), true);
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => el.addEventListener(t, release));
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+/** Starts the game either in Retro Shelf's own js-dos player with touch controls, or in archive.org's embed. */
+async function startGame(d, meta, useTouch) {
+  touch.on = false;
+  touch.meta = meta;
+  touch.shift = false;
+  touch.fn = false;
+  $('player').classList.remove('touch');
+  $('pTouch').hidden = !isDos(meta) || !meta.emulator_start;
+  $('pTouch').setAttribute('aria-pressed', useTouch);
+  if (useTouch) {
+    const zip = await findZip(d.identifier);
+    if (current !== d) return;
+    if (zip) {
+      touch.on = true;
+      touch.kbOpen = localStorage.getItem('touchKeyboard') === '1';
+      $('player').classList.add('touch');
+      const aspect = localStorage.getItem(`aspect:${d.identifier}`) || '4/3';
+      mountFrame(`touch.html#${new URLSearchParams({ id: d.identifier, zip, start: meta.emulator_start, aspect })}`);
+      buildKeyboard();
+      layoutTouch();
+      return;
+    }
+    toast("Touch mode couldn't find this game's files, so it's using archive.org's player");
+    $('pTouch').setAttribute('aria-pressed', false);
+  }
+  mountFrame(`https://archive.org/embed/${encodeURIComponent(d.identifier)}`);
+  layoutFrame();
+}
+
+function toggleTouch() {
+  if (!current || !touch.meta) return;
+  const next = !touch.on;
+  localStorage.setItem(`touch:${current.identifier}`, next ? '1' : '0');
+  toast(next ? 'Touch controls on: the game restarts in Retro Shelf\'s player' : 'Touch controls off: using archive.org\'s player');
+  startGame(current, touch.meta, next);
+}
+
+function layoutPlayer() { if (touch.on) layoutTouch(); else layoutFrame(); }
 
 function forget(id) {
   store.set('recent', store.get('recent').filter((r) => r.identifier !== id));
@@ -357,8 +599,8 @@ async function play(d, fromHash = false) {
   screenOptions = screenChoicesFor(meta);
   const saved = Number(localStorage.getItem(`screen:${d.identifier}`));
   screenIndex = saved >= 0 && saved <= screenOptions.length ? saved : 0;
-  mountFrame(`https://archive.org/embed/${encodeURIComponent(d.identifier)}`);
-  layoutFrame();
+  await startGame(d, meta, wantsTouch(d, meta));
+  if (current !== d) return;
   document.title = `${d.title} – Retro Shelf`;
   wakeBar();
   renderMine();
@@ -368,6 +610,8 @@ function closePlayer(fromHash = false) {
   if (!current) return;
   current = null;
   screenOptions = [];
+  touch.on = false;
+  $('player').classList.remove('touch');
   const old = $('frame');
   if (old) old.remove();
   $('player').classList.remove('open');
@@ -464,12 +708,27 @@ $('more').addEventListener('click', () => { state.page += 1; search(true); });
 $('pClose').addEventListener('click', () => history.length > 1 && history.state && history.state.play ? history.back() : closePlayer());
 $('pStar').addEventListener('click', () => { if (current) toggleFavorite(current); });
 $('pSize').addEventListener('click', cycleScreen);
-window.addEventListener('resize', layoutFrame);
-window.addEventListener('orientationchange', () => setTimeout(layoutFrame, 300));
-document.addEventListener('fullscreenchange', layoutFrame);
-document.addEventListener('webkitfullscreenchange', layoutFrame);
+$('pTouch').addEventListener('click', toggleTouch);
+['dpad', 'btns', 'kb'].forEach((id) => bindPad($(id)));
+window.addEventListener('resize', layoutPlayer);
+window.addEventListener('orientationchange', () => setTimeout(layoutPlayer, 300));
+document.addEventListener('fullscreenchange', layoutPlayer);
+document.addEventListener('webkitfullscreenchange', layoutPlayer);
 $('player').addEventListener('pointerdown', wakeBar);
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current && !document.fullscreenElement) closePlayer(); });
+/** In touch mode a hardware keyboard reaches the game even after a tap on Retro Shelf's own buttons. */
+function forwardKey(e, pressed) {
+  if (!touch.on || !current || e.metaKey) return false;
+  const code = hardwareCode(e.code);
+  if (!code) return false;
+  e.preventDefault();
+  if (!e.repeat) sendKey(code, pressed);
+  return true;
+}
+document.addEventListener('keydown', (e) => {
+  if (forwardKey(e, true)) return;
+  if (e.key === 'Escape' && current && !document.fullscreenElement) closePlayer();
+});
+document.addEventListener('keyup', (e) => forwardKey(e, false));
 window.addEventListener('popstate', fromHash);
 
 renderChips();

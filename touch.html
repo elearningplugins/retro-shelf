@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retro Shelf touch player</title>
+<!-- js-dos lives on its own page because its stylesheet resets every element on the page it loads into. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/js-dos.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #dos { position: absolute; inset: 0; }
+  #status { position: absolute; inset: 0; display: grid; place-items: center; color: #a19cb8; font: 16px -apple-system, BlinkMacSystemFont, sans-serif; text-align: center; padding: 20px; }
+</style>
+</head>
+<body>
+<div id="dos"></div>
+<div id="status">Loading the game…</div>
+<script src="https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/js-dos.js"></script>
+<script>
+const EMULATORS = 'https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/emulators/';
+const params = new URLSearchParams(location.hash.slice(1));
+window.ci = null;
+
+/** Tells Retro Shelf how loading is going: 'ready' or 'failed'. */
+function report(state, detail) {
+  if (window.parent !== window && typeof window.parent.touchStatus === 'function') window.parent.touchStatus(window, state, detail);
+}
+
+/** Turns archive.org's emulator_start (for example wwcs/CARMEN.EXE) into DOSBox autoexec lines. */
+function autoexecFor(start) {
+  const [path, ...args] = start.replace(/\\/g, '/').trim().split(/\s+/);
+  const parts = path.split('/').filter(Boolean);
+  const program = parts.pop();
+  return ['mount c .', 'c:', ...parts.map((p) => `cd ${p}`), [program, ...args].join(' ')].join('\n');
+}
+
+async function start() {
+  const id = params.get('id');
+  const zip = params.get('zip');
+  const run = params.get('start');
+  if (!id || !zip || !run || typeof Dos !== 'function') throw new Error('missing game details');
+  const res = await fetch(`https://cors.archive.org/cors/${encodeURIComponent(id)}/${zip.split('/').map(encodeURIComponent).join('/')}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const conf = `[sdl]\nautolock=false\n[cpu]\ncycles=auto\n[autoexec]\n${autoexecFor(run)}\n`;
+  const timer = setTimeout(() => report('failed', 'timed out'), 45000);
+  window.dosProps = Dos(document.getElementById('dos'), {
+    dosboxConf: conf,
+    initFs: bytes,
+    autoStart: true,
+    kiosk: true,
+    renderAspect: params.get('aspect') || '4/3',
+    pathPrefix: EMULATORS,
+    onEvent: (event, ci) => {
+      if (event !== 'ci-ready') return;
+      clearTimeout(timer);
+      window.ci = ci;
+      document.getElementById('status').remove();
+      report('ready');
+    },
+  });
+}
+
+start().catch((err) => {
+  document.getElementById('status').textContent = `Couldn't start this game in touch mode (${err.message}).`;
+  report('failed', err.message);
+});
+</script>
+</body>
+</html>
