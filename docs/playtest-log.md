@@ -36,7 +36,8 @@ It also notes the feelings that matter here:
 |---|---|---:|---:|---:|---:|
 | 1. Search archive.org, play its embed full screen | `64d9cb9` | 4 | 4 | 3 | 2 |
 | 2. Picture scaled to fill the screen; adult games filtered | `4be02b4`, `9f3a876` | 5 | 5 | 4 | 8 |
-| 3. Touch mode for DOS games, Carmen Sandiego first | this commit | 7 | 7 | 8 | 7 |
+| 3. Touch mode for DOS games, Carmen Sandiego first | `ad333cf` | 7 | 7 | 8 | 7 |
+| 4. Tap mode for point-and-click games; clicks and drags that register | this commit | 8 | 8 | 8 | 9 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -59,7 +60,7 @@ Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 - Nostalgia: the picture fills the iPad like a real monitor.
 - Frustration: still no way to type or press arrows without a hardware keyboard. The iPad's own keyboard can't appear over archive.org's frame.
 
-## Build 3: Touch mode for DOS games, Carmen Sandiego first (this commit)
+## Build 3: Touch mode for DOS games, Carmen Sandiego first (`ad333cf`)
 
 **From the person playing**
 - "look at github and see if there's a way to display a controller on top of certain games for touch input", then "yes build the touch mode with carmen first. then, playtest it similar to how we've been doing with the atlas rip repo"
@@ -101,3 +102,48 @@ Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 - Flow: the main loop (read, Enter, pick a menu item with the arrows) never needs the keyboard.
 - Confusion: Y and N sit on the controller, but Carmen wants Enter after Y. A first-time player may wait for something to happen.
 - Frustration: with the keyboard open the picture shrinks to 59% of the height.
+
+## Build 4: Tap mode for point-and-click games; clicks and drags that register (this commit)
+
+**From the person playing**
+- "for games like carmen, aren't they point and click games?", then "yes check deluxe and add tap mode"
+- "is drag implemented in games that support a 'click and drag'. I should be able to tap and drag on my ipad"
+
+**What the check found**
+- Taps land exactly where you touch: the picture's corners and center matched to within a pixel.
+- In build 3, a quick tap on Carmen Deluxe's ON/OFF button moved the game's pointer there but did nothing. js-dos sent the press and release together, and Deluxe checks the mouse button only now and then, so it missed the click. A press held for 120 ms worked.
+
+**Changes**
+- Taps and clicks on the game go through Retro Shelf, which holds each press for at least 120 ms. Pressing and sliding drags: the game gets the press where the finger lands, every position as it moves, and the release where it lifts.
+- Tap mode (👆): the game fills the screen with no d-pad, and ⌨︎ in the top bar opens the keyboard.
+- 🎮 cycles controller, tap mode and archive.org's player. Switching between controller and tap mode doesn't restart the game.
+- Carmen Deluxe (1990), USA Deluxe (1994), Where in Space (1993) and the CD version (1995) start in tap mode. The 1985 original, USA (1986), Time (1989) and Enhanced (1989) keep the controller.
+- A long press on the game no longer selects text or opens iPad's copy menu.
+
+**Playthrough: Where in the World is Carmen Sandiego Deluxe (1990), tap mode, landscape**
+- Enter skipped the intro to the CrimeStopper screen.
+- Quick taps only from there: the gadget opened, ON/OFF turned on the videophone and showed "ACME Equipment Registration". ⌨︎, typed ROSIE, Enter: "Registering your location on the ACME Satellite Network".
+- The Chief called ("Welcome to ACME"), and a tap on MORE showed the Detective Brief: case 9824516, a rare orchid stolen in Singapore, deadline Tuesday 3 PM, rank Gumshoe.
+
+**Other checks**
+- Drag, with touch-style pointer events: press at 20%/20%, five moves to 60%/50%, release. The game got one press, every move while held, then the release. A mouse drag got the same.
+- 🎮 on the 1985 original: controller → tap mode (same game, no restart) → archive.org's player → controller (restarted in touch mode). The choice is remembered.
+- The Oregon Trail stays on archive.org's player with no controls showing.
+- Portrait: in tap mode the picture uses the full width, and the keyboard fits below it.
+
+**Measured**
+- Game picture in tap mode, landscape: 834 of 834 px tall (100%), up from 71% with the controller. With the keyboard open: 494 px (59%).
+- Shortest click: 115–120 ms from press to release.
+- Page errors from Retro Shelf: none. The only page errors were archive.org's own (`e.categories`) while its embed was showing.
+
+**Ratings**
+- Come back 8: Deluxe, the version many people remember, is now playable by tapping, start to case.
+- Fun 8: tapping the gadget's buttons feels like using it. The pointer is right under your finger.
+- Ease 8: the right layout starts on its own for each Carmen game. 🎮 now has three settings, which is one more thing to learn.
+- Fit 9: point-and-click games get the whole screen.
+
+**Feelings**
+- Nostalgia: the full-size gadget and the Chief's call.
+- Flow: no controls between you and the game in tap mode.
+- Confusion: the top bar covers the picture's top-right corner, where a tap hits the bar instead of the game. In Deluxe that's part of the photo, which you never need to tap.
+- Not checked: a game that actually uses dragging. The drag events are right, but no Carmen game needs one.

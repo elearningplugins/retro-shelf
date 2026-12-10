@@ -111,6 +111,7 @@
 
 <div id="player" aria-hidden="true">
   <div id="playerBar">
+    <button id="pKb" title="Keyboard" hidden>⌨︎</button>
     <button id="pTouch" aria-pressed="false" title="Touch controls" hidden>🎮</button>
     <button id="pSize" title="Change screen size">⤢</button>
     <button id="pStar" aria-pressed="false" title="Favorite">☆</button>
@@ -365,8 +366,12 @@ async function fetchMeta(id) {
   } catch { return null; }
 }
 
-/** Games that start in touch mode until the player turns it off; other DOS games can turn it on with 🎮. */
+/** Games that start in touch mode until the player changes it; other DOS games can turn it on with 🎮. */
 const TOUCH_FIRST_RE = /carmen[\W_]*sandiego/i;
+/** Point-and-click games among them, which start in tap mode: the whole picture, no d-pad. */
+const TAP_FIRST_RE = /deluxe|[\W_]cd([\W_]|$)|in[\W_]+space/i;
+/** Touch control styles, in the order 🎮 cycles through them; '' is archive.org's own player. */
+const TOUCH_MODES = ['pad', 'tap', ''];
 /** js-dos key codes, which follow GLFW: letters and digits are their ASCII codes. */
 const KEY_CODES = { Enter: 257, Esc: 256, Backspace: 259, Tab: 258, Space: 32, Up: 265, Down: 264, Left: 263, Right: 262, Shift: 340, Ctrl: 341, Alt: 342, ',': 44, '.': 46, '/': 47, '-': 45, ';': 59, "'": 39 };
 for (let i = 1; i <= 12; i++) KEY_CODES[`F${i}`] = 289 + i;
@@ -388,15 +393,18 @@ const KB_ROWS = [
   ['Esc:Esc', 'Tab:Tab', 'Fn:Fn', 'Space:Space:w4', 'Left:◀', 'Up:▲', 'Down:▼', 'Right:▶', 'Hide:⌨︎▾'],
 ];
 
-let touch = { on: false, meta: null, kbOpen: false, shift: false, fn: false };
+let touch = { on: false, mode: '', meta: null, kbOpen: false, shift: false, fn: false };
 
 function isDos(meta) { return /^dosbox/.test((meta && meta.emulator) || ''); }
 
-function wantsTouch(d, meta) {
-  if (!isDos(meta) || !meta.emulator_start) return false;
+/** The control style a game starts with: 'pad', 'tap', or '' for archive.org's player. */
+function touchModeFor(d, meta) {
+  if (!isDos(meta) || !meta.emulator_start) return '';
   const saved = localStorage.getItem(`touch:${d.identifier}`);
-  if (saved !== null) return saved === '1';
-  return TOUCH_FIRST_RE.test(`${d.title} ${d.identifier}`);
+  if (saved !== null) return saved === '1' ? 'pad' : saved === '0' ? '' : saved;
+  const name = `${d.title} ${d.identifier} ${asList(meta.title).join(' ')}`;
+  if (!TOUCH_FIRST_RE.test(name)) return '';
+  return TAP_FIRST_RE.test(name) ? 'tap' : 'pad';
 }
 
 /** Finds the game's zip, the file archive.org's DOSBox mounts as drive C. */
@@ -426,7 +434,7 @@ window.touchStatus = (win, state, detail) => {
   if (!frame || frame.contentWindow !== win || !touch.on) return;
   if (state === 'failed') {
     toast("Touch mode couldn't start this game, so it's using archive.org's player");
-    startGame(current, touch.meta, false);
+    startGame(current, touch.meta, '');
   }
 };
 
@@ -460,12 +468,17 @@ function layoutTouch() {
   const W = $('player').clientWidth;
   const H = $('player').clientHeight;
   ['dpad', 'btns', 'kb'].forEach((id) => $(id).classList.remove('show'));
+  $('pKb').hidden = touch.mode !== 'tap' || touch.kbOpen;
   if (touch.kbOpen) {
     const K = Math.round(Math.min(340, Math.max(230, H * 0.4)));
     const top = W >= H ? 0 : 60;
     frame.style.cssText = `inset:auto;left:0;top:${top}px;width:${W}px;height:${H - K - top}px;`;
     $('kb').style.height = `${K}px`;
     $('kb').classList.add('show');
+    return;
+  }
+  if (touch.mode === 'tap') {
+    frame.style.cssText = '';
     return;
   }
   const dpad = $('dpad').style;
@@ -489,7 +502,7 @@ function layoutTouch() {
 
 function setKeyboard(open) {
   touch.kbOpen = open;
-  localStorage.setItem('touchKeyboard', open ? '1' : '0');
+  localStorage.setItem(`touchKeyboard:${touch.mode}`, open ? '1' : '0');
   layoutTouch();
 }
 
@@ -529,20 +542,23 @@ function bindPad(el) {
 }
 
 /** Starts the game either in Retro Shelf's own js-dos player with touch controls, or in archive.org's embed. */
-async function startGame(d, meta, useTouch) {
+async function startGame(d, meta, mode) {
   touch.on = false;
   touch.meta = meta;
   touch.shift = false;
   touch.fn = false;
+  touch.mode = '';
   $('player').classList.remove('touch');
+  ['dpad', 'btns', 'kb'].forEach((id) => $(id).classList.remove('show'));
+  $('pKb').hidden = true;
   $('pTouch').hidden = !isDos(meta) || !meta.emulator_start;
-  $('pTouch').setAttribute('aria-pressed', useTouch);
-  if (useTouch) {
+  showTouchMode(mode);
+  if (mode) {
     const zip = await findZip(d.identifier);
     if (current !== d) return;
     if (zip) {
       touch.on = true;
-      touch.kbOpen = localStorage.getItem('touchKeyboard') === '1';
+      setTouchMode(mode);
       $('player').classList.add('touch');
       const aspect = localStorage.getItem(`aspect:${d.identifier}`) || '4/3';
       mountFrame(`touch.html#${new URLSearchParams({ id: d.identifier, zip, start: meta.emulator_start, aspect })}`);
@@ -551,18 +567,37 @@ async function startGame(d, meta, useTouch) {
       return;
     }
     toast("Touch mode couldn't find this game's files, so it's using archive.org's player");
-    $('pTouch').setAttribute('aria-pressed', false);
+    showTouchMode('');
   }
   mountFrame(`https://archive.org/embed/${encodeURIComponent(d.identifier)}`);
   layoutFrame();
 }
 
-function toggleTouch() {
+function showTouchMode(mode) {
+  $('pTouch').setAttribute('aria-pressed', Boolean(mode));
+  $('pTouch').textContent = mode === 'tap' ? '👆' : '🎮';
+  $('pTouch').title = mode === 'tap' ? 'Tap mode: tap the game to click' : mode === 'pad' ? 'Controller mode' : 'Touch controls off';
+}
+
+/** Switches between controller and tap layouts without restarting the game. */
+function setTouchMode(mode) {
+  touch.mode = mode;
+  touch.kbOpen = localStorage.getItem(`touchKeyboard:${mode}`) === '1';
+  showTouchMode(mode);
+  layoutTouch();
+}
+
+/** 🎮 cycles controller, tap and archive.org's player, remembered per game. */
+function cycleTouch() {
   if (!current || !touch.meta) return;
-  const next = !touch.on;
-  localStorage.setItem(`touch:${current.identifier}`, next ? '1' : '0');
-  toast(next ? 'Touch controls on: the game restarts in Retro Shelf\'s player' : 'Touch controls off: using archive.org\'s player');
-  startGame(current, touch.meta, next);
+  const now = touch.on ? touch.mode : '';
+  const next = TOUCH_MODES[(TOUCH_MODES.indexOf(now) + 1) % TOUCH_MODES.length];
+  localStorage.setItem(`touch:${current.identifier}`, next || '0');
+  if (next === 'pad') toast(now ? 'Controller: arrows and buttons beside the game' : 'Controller: the game restarts in Retro Shelf\'s player');
+  if (next === 'tap') toast('Tap mode: tap the game to click, ⌨︎ for keys');
+  if (!next) toast('Touch controls off: using archive.org\'s player');
+  if (now && next) setTouchMode(next);
+  else startGame(current, touch.meta, next);
 }
 
 function layoutPlayer() { if (touch.on) layoutTouch(); else layoutFrame(); }
@@ -599,7 +634,7 @@ async function play(d, fromHash = false) {
   screenOptions = screenChoicesFor(meta);
   const saved = Number(localStorage.getItem(`screen:${d.identifier}`));
   screenIndex = saved >= 0 && saved <= screenOptions.length ? saved : 0;
-  await startGame(d, meta, wantsTouch(d, meta));
+  await startGame(d, meta, touchModeFor(d, meta));
   if (current !== d) return;
   document.title = `${d.title} – Retro Shelf`;
   wakeBar();
@@ -612,6 +647,7 @@ function closePlayer(fromHash = false) {
   screenOptions = [];
   touch.on = false;
   $('player').classList.remove('touch');
+  $('pKb').hidden = true;
   const old = $('frame');
   if (old) old.remove();
   $('player').classList.remove('open');
@@ -708,7 +744,8 @@ $('more').addEventListener('click', () => { state.page += 1; search(true); });
 $('pClose').addEventListener('click', () => history.length > 1 && history.state && history.state.play ? history.back() : closePlayer());
 $('pStar').addEventListener('click', () => { if (current) toggleFavorite(current); });
 $('pSize').addEventListener('click', cycleScreen);
-$('pTouch').addEventListener('click', toggleTouch);
+$('pTouch').addEventListener('click', cycleTouch);
+$('pKb').addEventListener('click', () => setKeyboard(true));
 ['dpad', 'btns', 'kb'].forEach((id) => bindPad($(id)));
 window.addEventListener('resize', layoutPlayer);
 window.addEventListener('orientationchange', () => setTimeout(layoutPlayer, 300));

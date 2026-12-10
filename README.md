@@ -6,7 +6,11 @@ A home-screen web app for finding and playing [Internet Archive Software Library
 - Tap a game to play its `archive.org/embed/<id>` page in a full-screen frame, without the rest of the archive.org page.
 - The game picture is scaled up to fill the screen: archive.org's player draws at the emulator's native size (DOS 640×400, Apple II 560×384, Mac 512×342, C64 768×544, Amiga 720×568), so the frame gets exactly that viewport and is scaled to fit. The ⤢ button cycles other sizes (such as 640×480 for VGA games) and the original layout, remembered per game.
 - Adult games are kept out: searches exclude archive.org's mature, de-emphasized and no-preview collections and adult words in titles and tags, results are checked again in the page, and every game's metadata is checked before it opens, so pasted links and saved home-screen icons are filtered too.
-- **Touch mode** for DOS games: Retro Shelf runs the game itself with [js-dos](https://github.com/caiiiycuk/js-dos) 8.5.4 and adds an on-screen d-pad, Enter, Y, N, Space and Esc buttons, plus a full on-screen keyboard (⌨︎) with sticky ⇧ and Fn for F1–F10. Tapping the game picture clicks the mouse there. Carmen Sandiego games start in touch mode; any other DOS game can switch with 🎮, remembered per game. A hardware keyboard still works.
+- **Touch mode** for DOS games: Retro Shelf runs the game itself with [js-dos](https://github.com/caiiiycuk/js-dos) 8.5.4, in one of two layouts that 🎮 cycles through, remembered per game:
+  - **Controller (🎮):** an on-screen d-pad, Enter, Y, N, Space and Esc beside the game, for keyboard games like the original Carmen Sandiego.
+  - **Tap (👆):** the game fills the screen and taps on it are mouse clicks, for point-and-click games like Carmen Deluxe. Press and slide to drag. Each click is held at least 120 ms, because DOS games that check the mouse button now and then miss a quick tap.
+  - Both have a full on-screen keyboard (⌨︎) with sticky ⇧ and Fn for F1–F10, and a hardware keyboard still works. A third press of 🎮 goes back to archive.org's player.
+  - Carmen Sandiego games start in touch mode: Deluxe, CD and Where in Space in tap mode, the rest with the controller. Any other DOS game can switch with 🎮.
 - Star favorites; recently played games are kept too, both in the browser's local storage.
 - Paste any `archive.org/details/...` link into the search box to play that item directly.
 - Each game gets its own `#play=<id>` URL, so Share → Add to Home Screen while a game is open makes a one-tap icon for it.
