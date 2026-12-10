@@ -95,6 +95,7 @@
 
 <div id="player" aria-hidden="true">
   <div id="playerBar">
+    <button id="pSize" title="Change screen size">⤢</button>
     <button id="pStar" aria-pressed="false" title="Favorite">☆</button>
     <a id="pInfo" href="#" target="_blank" rel="noopener" title="Open on archive.org">ⓘ</a>
     <button id="pClose" title="Back to shelf">✕</button>
@@ -136,11 +137,37 @@ function identifierFromLink(text) {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
+/** archive.org collections that hold adult or hidden-from-search items. */
+const BLOCKED_COLLECTIONS = ['softwarelibrary_mature', 'deemphasize', 'no-preview'];
+/** Adult terms in Lucene form: a trailing * matches any ending, quotes match a phrase. */
+const BLOCKED_TERMS = ['fuck*', 'porn*', 'hentai*', 'sex', 'sexy*', 'sexual*', 'sexo*', 'sexx*', 'sextris', 'erotic*', 'eroge*', 'nude*', 'nudity', 'naked', 'nsfw', 'xxx*', 'lust', 'lustful', 'lusty', 'slut*', 'whore*', 'bitch*', 'cunt*', 'cock', 'cocks', 'pussy', 'penis*', 'vagina*', 'orgasm*', 'horny', 'lewd*', 'smut*', 'playboy*', 'playmate*', 'loli', 'lolita', 'lolicon', 'boob*', 'tits', 'titty', 'titties', 'bimbo*', 'stripper*', 'striptease', 'stiffy', 'softporn*', 'rule34', '"strip poker"', '"leisure suit"', '"custer\'s revenge"', '"dr. ruth"'];
+const BLOCKED_SUBJECTS = [...BLOCKED_TERMS, 'adult', 'mature', '18+'];
+
+function termToRegex(term) {
+  if (term.startsWith('"')) return `\\b${term.slice(1, -1).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\W+')}\\b`;
+  if (term.endsWith('*')) return `\\b${term.slice(0, -1)}`;
+  return `\\b${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\w)`;
+}
+const BLOCKED_TITLE_RE = new RegExp(BLOCKED_TERMS.map(termToRegex).join('|'), 'i');
+const BLOCKED_SUBJECT_RE = new RegExp(BLOCKED_SUBJECTS.map(termToRegex).join('|'), 'i');
+
+function asList(v) { return Array.isArray(v) ? v : v ? [v] : []; }
+
+/** True when an item's title, tags or collections mark it as adult content. */
+function isBlocked(doc) {
+  if (asList(doc.collection).some((c) => BLOCKED_COLLECTIONS.includes(c))) return true;
+  if (asList(doc.title).some((t) => BLOCKED_TITLE_RE.test(String(t).replace(/_/g, ' '))) || BLOCKED_TITLE_RE.test(String(doc.identifier || '').replace(/_/g, ' '))) return true;
+  return asList(doc.subject).some((s) => String(s).split(/[;,]/).some((part) => BLOCKED_SUBJECT_RE.test(part)));
+}
+
 function buildQuery() {
   const platform = PLATFORMS.find((p) => p.id === state.platform) || PLATFORMS[0];
   const words = state.query.trim().split(/\s+/).filter(Boolean).map(escapeLucene);
   let q = `${platform.q} AND mediatype:software`;
   if (words.length) q += ` AND (title:(${words.join(' AND ')}) OR creator:(${words.join(' AND ')}))`;
+  q += ` AND -collection:(${BLOCKED_COLLECTIONS.join(' OR ')})`;
+  q += ` AND -title:(${BLOCKED_TERMS.join(' OR ')})`;
+  q += ` AND -subject:(${BLOCKED_SUBJECTS.map((s) => (s === '18+' ? '"18+"' : s)).join(' OR ')})`;
   return q;
 }
 
@@ -148,7 +175,7 @@ async function search(append = false) {
   const seq = ++state.seq;
   if (!append) { state.page = 1; $('results').innerHTML = ''; $('count').textContent = 'Searching…'; }
   const params = new URLSearchParams({ q: buildQuery(), rows: ROWS, page: state.page, output: 'json' });
-  ['identifier', 'title', 'year', 'creator', 'downloads'].forEach((f) => params.append('fl[]', f));
+  ['identifier', 'title', 'year', 'creator', 'downloads', 'subject'].forEach((f) => params.append('fl[]', f));
   params.append('sort[]', state.sort);
   try {
     const res = await fetch(`${API}?${params}`);
@@ -156,7 +183,7 @@ async function search(append = false) {
     const data = await res.json();
     if (seq !== state.seq) return;
     state.total = data.response.numFound;
-    const docs = data.response.docs;
+    const docs = data.response.docs.filter((d) => !isBlocked(d));
     if (!append && !docs.length) $('results').innerHTML = '<div class="empty">No games found. Try fewer words or another platform.</div>';
     docs.forEach((d) => $('results').appendChild(card(d)));
     const shown = $('results').querySelectorAll('.card').length;
@@ -212,7 +239,8 @@ function renderMine() {
   const mine = $('mine');
   mine.innerHTML = '';
   const sections = [['Favorites', store.get('favorites')], ['Recently played', store.get('recent')]];
-  for (const [label, items] of sections) {
+  for (const [label, all] of sections) {
+    const items = all.filter((d) => !isBlocked(d));
     if (!items.length) continue;
     const h = document.createElement('h2');
     h.innerHTML = `<span>${label}</span>`;
@@ -238,19 +266,95 @@ function mountFrame(src) {
   $('player').appendChild(frame);
 }
 
-function play(d, fromHash = false) {
+/** Native screen sizes archive.org's emulators draw at, by the item's emulator metadata; the first is the default. */
+const SCREENS = [
+  [/^dosbox/, [[640, 400], [640, 480], [720, 400]]],
+  [/apple2/, [[560, 384]]],
+  [/^pce-mac/, [[512, 342]]],
+  [/^vice/, [[768, 544]]],
+  [/^sae-/, [[720, 568]]],
+];
+let screenOptions = [];
+let screenIndex = 0;
+
+function screenChoicesFor(meta) {
+  const match = SCREENS.find(([re]) => re.test(meta.emulator || ''));
+  if (!match) return [];
+  let sizes = match[1].slice();
+  if (asList(meta.collection).some((c) => c.startsWith('softwarelibrary_win3'))) sizes = [[640, 480], ...sizes.filter(([w, h]) => !(w === 640 && h === 480))];
+  return sizes;
+}
+
+/** The player draws the game at native size against the frame's left edge, centred vertically, so the frame gets exactly that viewport and is scaled up to fill the screen. */
+function layoutFrame() {
+  const frame = $('frame');
+  if (!frame) return;
+  const size = screenOptions[screenIndex];
+  if (!size) { frame.style.cssText = ''; return; }
+  const w = size[0];
+  const h = size[1] + 5;
+  const W = $('player').clientWidth;
+  const H = $('player').clientHeight;
+  const s = Math.min(W / w, H / h);
+  frame.style.cssText = `inset:auto;left:${(W - w * s) / 2}px;top:${(H - h * s) / 2}px;width:${w}px;height:${h}px;transform:scale(${s});transform-origin:0 0;`;
+}
+
+function screenLabel() {
+  const size = screenOptions[screenIndex];
+  return size ? `Screen ${size[0]}×${size[1]}` : 'Screen: original size';
+}
+
+function cycleScreen() {
+  if (!current || !screenOptions.length) { toast('This emulator only has one size'); return; }
+  screenIndex = (screenIndex + 1) % (screenOptions.length + 1);
+  localStorage.setItem(`screen:${current.identifier}`, screenIndex);
+  layoutFrame();
+  toast(screenLabel());
+}
+
+async function fetchMeta(id) {
+  try {
+    const res = await fetch(`https://archive.org/metadata/${encodeURIComponent(id)}/metadata`);
+    if (!res.ok) return null;
+    return (await res.json()).result || null;
+  } catch { return null; }
+}
+
+function forget(id) {
+  store.set('recent', store.get('recent').filter((r) => r.identifier !== id));
+  store.set('favorites', store.get('favorites').filter((r) => r.identifier !== id));
+}
+
+async function play(d, fromHash = false) {
   current = d;
-  const recent = store.get('recent').filter((r) => r.identifier !== d.identifier);
-  recent.unshift(d);
-  store.set('recent', recent.slice(0, 12));
-  mountFrame(`https://archive.org/embed/${encodeURIComponent(d.identifier)}`);
+  screenOptions = [];
+  const old = $('frame');
+  if (old) old.remove();
   $('pInfo').href = `https://archive.org/details/${encodeURIComponent(d.identifier)}`;
   syncStar($('pStar'), d.identifier);
   $('player').classList.add('open');
   $('player').setAttribute('aria-hidden', 'false');
-  document.title = `${d.title} – Retro Shelf`;
   if (!fromHash) history.pushState({ play: d.identifier }, '', `#play=${encodeURIComponent(d.identifier)}&t=${encodeURIComponent(d.title)}`);
   goFullscreen();
+  const meta = await fetchMeta(d.identifier);
+  if (current !== d) return;
+  if (!meta || isBlocked({ ...meta, identifier: d.identifier }) || meta.mediatype !== 'software') {
+    forget(d.identifier);
+    renderMine();
+    toast(meta ? "That one isn't available on Retro Shelf" : "Couldn't load that game from archive.org");
+    if (history.state && history.state.play) history.back(); else closePlayer();
+    return;
+  }
+  if (meta.title && d.title === d.identifier) d.title = asList(meta.title)[0];
+  const recent = store.get('recent').filter((r) => r.identifier !== d.identifier);
+  recent.unshift(d);
+  store.set('recent', recent.slice(0, 12));
+  screenOptions = screenChoicesFor(meta);
+  const saved = Number(localStorage.getItem(`screen:${d.identifier}`));
+  screenIndex = saved >= 0 && saved <= screenOptions.length ? saved : 0;
+  mountFrame(`https://archive.org/embed/${encodeURIComponent(d.identifier)}`);
+  layoutFrame();
+  document.title = `${d.title} – Retro Shelf`;
   wakeBar();
   renderMine();
 }
@@ -258,6 +362,7 @@ function play(d, fromHash = false) {
 function closePlayer(fromHash = false) {
   if (!current) return;
   current = null;
+  screenOptions = [];
   const old = $('frame');
   if (old) old.remove();
   $('player').classList.remove('open');
@@ -353,6 +458,11 @@ $('sort').addEventListener('change', () => { state.sort = $('sort').value; local
 $('more').addEventListener('click', () => { state.page += 1; search(true); });
 $('pClose').addEventListener('click', () => history.length > 1 && history.state && history.state.play ? history.back() : closePlayer());
 $('pStar').addEventListener('click', () => { if (current) toggleFavorite(current); });
+$('pSize').addEventListener('click', cycleScreen);
+window.addEventListener('resize', layoutFrame);
+window.addEventListener('orientationchange', () => setTimeout(layoutFrame, 300));
+document.addEventListener('fullscreenchange', layoutFrame);
+document.addEventListener('webkitfullscreenchange', layoutFrame);
 $('player').addEventListener('pointerdown', wakeBar);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current && !document.fullscreenElement) closePlayer(); });
 window.addEventListener('popstate', fromHash);
