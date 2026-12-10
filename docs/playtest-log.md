@@ -41,7 +41,8 @@ It also notes the feelings that matter here:
 | 5. Top rated sort from archive.org reviews | this commit | 8 | 8 | 9 | 9 |
 | 6. Everything playable by default; every emulator fills the screen; views on cards | this commit | 8 | 8 | 9 | 9 |
 | 7. Browse archive.org's collections; Flash removed | `34c37c6` | 9 | 8 | 9 | 9 |
-| 8. Only playable games and collections | this commit | 9 | 8 | 9 | 9 |
+| 8. Only playable games and collections | `dbb964e` | 9 | 8 | 9 | 9 |
+| 9. Console controller; Lighthouse speed fixes | this commit | 9 | 9 | 9 | 9 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -241,7 +242,7 @@ Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 - Curiosity: dozens of consoles you've never heard of (Bandai Super Vision 8000, Mega Duck).
 - Confusion: some collections hold hacks, demos and BIOS files rather than games, and Genesis Top rated is led by Sonic ROM hacks.
 
-## Build 8: Only playable games and collections (this commit)
+## Build 8: Only playable games and collections (`dbb964e`)
 
 **From the person playing**
 - "let's make sure the collections have something playalable. when I clicked on kitty corp meow mix, I get 'no games found'"
@@ -271,3 +272,57 @@ Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
 **Feelings**
 - Confusion removed: tapping a collection never leads to "No games found".
+
+## Build 9: Console controller; Lighthouse speed fixes (this commit)
+
+**From the person playing**
+- "run a lighthouse perf audit on everythig"
+- "controller should load like it does in delta ios emulator", with screenshots of Delta's NES and SNES controllers under the game, and of Super Mario World in Retro Shelf with no controller at all.
+
+**Changes: controller**
+- SNES, NES, Genesis, Master System, Game Gear, Game Boy Advance, Atari 2600 and Atari 7800 games now run in Retro Shelf's own player (`console.html`, with EmulatorJS) instead of archive.org's, with an on-screen controller drawn for each system. It's Retro Shelf's own drawing in the same arrangement as a real pad, not Delta's artwork.
+- Upright: the game on top, the controller below, with L and R on its shoulders for SNES and GBA. Sideways: the game in the middle, the d-pad bottom left, buttons bottom right, Select and Start at the bottom.
+- The d-pad is one touch area, so a thumb slides between directions and into diagonals. Face buttons share one area, so a thumb rolls from B to Y. Each press lasts at least 60 ms.
+- The controller is on by default for those consoles; 🎮 switches to archive.org's player and back, per game. If EmulatorJS can't start a game, archive.org's player takes over.
+
+**Changes: speed (Lighthouse)**
+- Home: only 24 collection cards are drawn at first, and Show all draws the rest. Drawing all 200 picture cards blocked the page for 1.6 s.
+- The collection row's space is held from the first paint, using counts of collections with games inside each collection, now in `collections.json`. Before, the game grid jumped down when the row appeared.
+- The first 12 game thumbnails load at once, the rest lazily. The page connects to archive.org early.
+- While a game is open, the shelf behind it stops being drawn. A game link no longer runs a shelf search first; the search runs when the game closes.
+- touch.html loads js-dos without holding up its first paint, and has an icon (the missing favicon was a 404).
+- Meta descriptions on every page; the two player pages are marked noindex.
+
+**Checks**
+
+Lighthouse 13, Chrome, 1180×820 at 2× pixels, 2× CPU slowdown (the Atlas Rip settings). "Before" is the live site at `dbb964e`; "after" is this build served locally.
+
+| Page | Performance | Blocking time | Layout shift | SEO |
+|---|---|---|---|---|
+| Home | 72 → 88 | 1,630 → 10 ms | 0.077 → 0.026 | 91 → 100 |
+| Genesis collection | 100 → 98 | 0 → 0 ms | 0.011 → 0.034 | 91 → 100 |
+| Carmen, touch mode | 72 → 93 | 470 → 280 ms | 0.316 → 0.076 | 91 → 100 |
+| touch.html alone | 97 → 96 | 0 → 230 ms | 0.034 → 0.034 | 90 → 60 (noindex, on purpose) |
+| Pitfall! | 88 → 100 | 0 → 0 ms | 0.228 → 0 | 91 → 100 |
+| console.html (Super Mario World) | new: 85 | 500 ms | 0 | 50 (noindex) |
+
+- Accessibility 100 and best practices 100 on every app page.
+- Home's largest paint is now a game thumbnail, about 4 s. That waits on archive.org's search and image servers, which Retro Shelf can't speed up; before, a line of text near the top counted instead.
+- touch.html's and console.html's blocking time is the emulator starting up.
+
+Controller, in WebKit at iPhone 14 Pro Max and iPad Pro 11 sizes (an emulated device, not the owner's phone):
+- Super Mario World: Start taps reached the title demo, then the "1 PLAYER GAME" menu.
+- Pitfall!: holding right ran Harry right, and FIRE made him jump, with the timer running.
+- The most-viewed game of each of the eight consoles booted in 5–11 s: Super Mario Kart, Super Mario Bros. 3, Mortal Kombat, Alex Kidd, Pac-Man (Game Gear), Pokémon FireRed, Pac-Man (2600) and Asteroids (7800).
+- 🎮 switched Pitfall! to archive.org's player and back.
+- Carmen still starts in touch mode; collections, Show all and the adult filter still work.
+
+**Ratings**
+- Come back 9: the consoles were the biggest group you couldn't play on an iPad without a keyboard; now they're playable.
+- Fun 9 (was 8): Super Mario World and Pitfall! play like a handheld.
+- Ease 9: unchanged. Fit 9: unchanged.
+- No person has played this build yet. The first real check is Super Mario World on the iPhone: do jumps feel on time, and is the controller big enough for thumbs?
+
+**Feelings**
+- Delight: tapping a console game now gives a controller instead of a picture you can't touch.
+- Risk: sound on iPhone starts on the first press of a controller button; if a game stays silent, that's where to look.

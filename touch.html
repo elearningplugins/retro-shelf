@@ -4,8 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Retro Shelf touch player</title>
+<meta name="description" content="Retro Shelf's touch player for DOS games, opened from the Retro Shelf app.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icons/icon-192.png">
 <!-- js-dos lives on its own page because its stylesheet resets every element on the page it loads into. -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/js-dos.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/js-dos.css" media="print" onload="this.media='all'">
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   #dos { position: absolute; inset: 0; }
@@ -15,7 +18,7 @@
 <body>
 <div id="dos"></div>
 <div id="status">Loading the game…</div>
-<script src="https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/js-dos.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/js-dos.js"></script>
 <script>
 const EMULATORS = 'https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/emulators/';
 const params = new URLSearchParams(location.hash.slice(1));
@@ -101,10 +104,11 @@ function onPointer(e) {
 ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'mousedown', 'mousemove', 'mouseup', 'click', 'contextmenu'].forEach((t) => window.addEventListener(t, (e) => { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); }, { capture: true, passive: false }));
 document.body.style.touchAction = 'none';
 
-start().catch((err) => {
+// js-dos loads deferred so the loading message shows at once; it is ready by DOMContentLoaded.
+document.addEventListener('DOMContentLoaded', () => start().catch((err) => {
   document.getElementById('status').textContent = `Couldn't start this game in touch mode (${err.message}).`;
   report('failed', err.message);
-});
+}));
 </script>
 </body>
 </html>

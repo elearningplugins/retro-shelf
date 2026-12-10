@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Retro Shelf console player</title>
+<meta name="description" content="Retro Shelf's console player with an on-screen controller, opened from the Retro Shelf app.">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://cdn.emulatorjs.org" crossorigin>
+<link rel="preconnect" href="https://cors.archive.org" crossorigin>
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+  #screen { position: absolute; left: 0; right: 0; top: 0; }
+  #game { width: 100%; height: 100%; }
+  #status { position: absolute; inset: 0; display: grid; place-items: center; color: #a19cb8; font-size: 16px; text-align: center; padding: 20px; pointer-events: none; }
+  /* EmulatorJS's own menu bar and touch pad are replaced by Retro Shelf's controller. */
+  .ejs_menu_bar, .ejs_virtualGamepad_parent, .ejs_context_menu { display: none !important; }
+
+  #pad { position: absolute; left: 0; right: 0; bottom: 0; color: #4a4760; }
+  .portrait #pad { background: linear-gradient(#e4e2ea, #cfccd8); border-radius: 28px 28px 0 0; box-shadow: inset 0 2px 0 #f4f3f7, 0 -2px 10px rgba(0,0,0,.5); padding-bottom: env(safe-area-inset-bottom); }
+  .landscape #pad { top: 0; background: none; pointer-events: none; }
+  .landscape #pad > * { pointer-events: auto; }
+
+  .zone { position: absolute; touch-action: none; }
+  .btn { position: absolute; display: grid; place-items: center; font-weight: 800; border-radius: 50%; color: rgba(0,0,0,.45); font-size: 26px; box-shadow: 0 4px 0 rgba(0,0,0,.3), inset 0 -3px 0 rgba(0,0,0,.15), inset 0 2px 0 rgba(255,255,255,.35); transition: transform .04s; }
+  .btn.down, .dir.down { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.3), inset 0 2px 4px rgba(0,0,0,.3); }
+  .landscape .btn { opacity: .78; }
+
+  #dpad { width: 180px; height: 180px; }
+  #dpad .arm { position: absolute; background: #2a2833; box-shadow: 0 4px 0 #111, inset 0 2px 0 #3d3a49; }
+  #dpad .h { left: 0; right: 0; top: 60px; height: 60px; border-radius: 10px; }
+  #dpad .v { top: 0; bottom: 0; left: 60px; width: 60px; border-radius: 10px; }
+  #dpad .hub { position: absolute; left: 72px; top: 72px; width: 36px; height: 36px; border-radius: 50%; background: #1f1d27; }
+  #dpad .dir { position: absolute; width: 60px; height: 60px; display: grid; place-items: center; color: #555066; font-size: 20px; }
+  #dpad .dir.down { color: #9d97b5; box-shadow: none; transform: none; }
+  #dpad [data-d="up"] { left: 60px; top: 0; }
+  #dpad [data-d="down"] { left: 60px; bottom: 0; }
+  #dpad [data-d="left"] { left: 0; top: 60px; }
+  #dpad [data-d="right"] { right: 0; top: 60px; }
+  .landscape #dpad { opacity: .78; }
+
+  #face { width: 200px; height: 200px; }
+  #face .well { position: absolute; inset: 0; border-radius: 50%; background: #a9a6b6; box-shadow: inset 0 3px 6px rgba(0,0,0,.25); }
+  .landscape #face .well { display: none; }
+  #face .btn { width: 66px; height: 66px; }
+
+  .small { position: absolute; display: flex; gap: 26px; }
+  .small .pill { display: grid; justify-items: center; gap: 6px; font: italic 700 12px/1 -apple-system, sans-serif; letter-spacing: .06em; color: #5c5872; }
+  .landscape .small .pill { color: rgba(255,255,255,.55); }
+  .small .pill i { display: block; width: 44px; height: 20px; border-radius: 10px; background: #8d89a0; box-shadow: 0 3px 0 rgba(0,0,0,.3), inset 0 2px 0 rgba(255,255,255,.3); }
+  .small .pill.down i { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.3); }
+
+  .shoulder { position: absolute; top: 0; width: 34%; height: 46px; display: grid; place-items: center; font-size: 26px; font-weight: 800; color: #7a7596; background: linear-gradient(#e8e6f2, #c9c5dc); box-shadow: 0 3px 0 rgba(0,0,0,.35); touch-action: none; }
+  .portrait .shoulder { top: -18px; }
+  #shL { left: 0; border-radius: 22px 6px 30px 6px; }
+  #shR { right: 0; border-radius: 6px 22px 6px 30px; }
+  .landscape .shoulder { opacity: .7; top: 10px; width: 140px; }
+  .landscape #shL { left: 14px; }
+  .landscape #shR { right: 14px; }
+  .shoulder.down { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.35); }
+</style>
+</head>
+<body>
+<div id="screen"><div id="game"></div></div>
+<div id="status">Loading the game…</div>
+<div id="pad" hidden></div>
+<script>
+const params = new URLSearchParams(location.hash.slice(1));
+const DATA = 'https://cdn.emulatorjs.org/stable/data/';
+
+/** archive.org emulator names Retro Shelf runs itself: the EmulatorJS core and the controller drawn for it; ids follow the RetroPad numbering EmulatorJS uses. */
+const SYSTEMS = {
+  snes: { core: 'snes', face: 'diamond', buttons: { X: 9, Y: 1, A: 8, B: 0 }, shoulders: { L: 10, R: 11 }, small: { SELECT: 2, START: 3 } },
+  nes: { core: 'nes', face: 'pair', color: '#d9302e', buttons: { B: 0, A: 8 }, small: { SELECT: 2, START: 3 } },
+  genesis: { core: 'segaMD', face: 'row3', color: '#2f2c38', buttons: { A: 1, B: 0, C: 8 }, small: { MODE: 2, START: 3 } },
+  sms: { core: 'segaMS', face: 'pair', buttons: { 1: 0, 2: 8 }, small: {} },
+  gamegear: { core: 'segaGG', face: 'pair', buttons: { 1: 0, 2: 8 }, small: { START: 3 } },
+  gba: { core: 'gba', face: 'pair', color: '#6a5acd', buttons: { B: 0, A: 8 }, shoulders: { L: 10, R: 11 }, small: { SELECT: 2, START: 3 } },
+  a2600: { core: 'atari2600', face: 'one', buttons: { FIRE: 0 }, small: { SELECT: 2, RESET: 3 } },
+  a7800: { core: 'atari7800', face: 'pair', buttons: { 1: 0, 2: 8 }, small: { SELECT: 2, PAUSE: 3, RESET: 9 } },
+};
+const COLORS = { X: '#2457c5', Y: '#1f9a4c', A: '#d9302e', B: '#f2c418', FIRE: '#d9302e', C: '#d9302e', 1: '#3a3746', 2: '#3a3746' };
+const DIRS = { up: 4, down: 5, left: 6, right: 7 };
+/** Shortest press the game sees: a tap shorter than a frame or two can fall between the emulator's reads. */
+const MIN_PRESS_MS = 60;
+
+const system = SYSTEMS[params.get('system')];
+
+/** Tells Retro Shelf how loading is going: 'ready' or 'failed'. */
+function report(state, detail) {
+  if (window.parent !== window && typeof window.parent.touchStatus === 'function') window.parent.touchStatus(window, state, detail);
+}
+
+function fail(message) {
+  document.getElementById('status').textContent = `Couldn't start this game with the controller (${message}).`;
+  report('failed', message);
+}
+
+/** Picks the item's game file: the original whose extension matches archive.org's emulator_ext, else the first original zip. */
+async function findRom(id, ext) {
+  const res = await fetch(`https://archive.org/metadata/${encodeURIComponent(id)}/files`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const files = ((await res.json()).result || []).filter((f) => f.source === 'original');
+  const byExt = ext && files.find((f) => f.name.toLowerCase().endsWith(`.${ext.toLowerCase()}`));
+  const file = byExt || files.find((f) => /\.zip$/i.test(f.name));
+  if (!file) throw new Error('no game file');
+  return `https://cors.archive.org/cors/${encodeURIComponent(id)}/${file.name.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+function sendInput(index, value) {
+  const emu = window.EJS_emulator;
+  if (emu && emu.gameManager) emu.gameManager.simulateInput(0, index, value);
+}
+
+/** Wakes the game's sound on the first touch, since Safari keeps audio silent until the player touches the page itself. */
+function wakeAudio() {
+  try {
+    const al = window.EJS_emulator && window.EJS_emulator.Module && window.EJS_emulator.Module.AL;
+    if (al && al.currentCtx && al.currentCtx.audioCtx && al.currentCtx.audioCtx.state !== 'running') al.currentCtx.audioCtx.resume();
+  } catch {}
+}
+
+/** Holds a button down and lets go no sooner than MIN_PRESS_MS later. */
+const pressedAt = new Map();
+function press(index, el) {
+  pressedAt.set(index, Date.now());
+  sendInput(index, 1);
+  if (el) el.classList.add('down');
+}
+function release(index, el) {
+  const wait = Math.max(0, MIN_PRESS_MS - (Date.now() - (pressedAt.get(index) || 0)));
+  setTimeout(() => { sendInput(index, 0); if (el) el.classList.remove('down'); }, wait);
+}
+
+function el(tag, cls, html) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html) e.innerHTML = html;
+  return e;
+}
+
+/** The d-pad is one touch area: the finger's direction from the centre picks up to two directions, so it slides between them and into diagonals. */
+function buildDpad() {
+  const dpad = el('div', 'zone', '<div class="arm h"></div><div class="arm v"></div><div class="hub"></div>');
+  dpad.id = 'dpad';
+  const arrows = { up: '▲', down: '▼', left: '◀', right: '▶' };
+  const parts = {};
+  for (const d of Object.keys(DIRS)) { parts[d] = el('div', 'dir', arrows[d]); parts[d].dataset.d = d; dpad.appendChild(parts[d]); }
+  const held = new Set();
+  let pointer = null;
+  const update = (e) => {
+    const r = dpad.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    const want = new Set();
+    if (Math.hypot(x, y) > 0.1) {
+      const angle = Math.atan2(y, x) * 180 / Math.PI;
+      if (angle > -157.5 && angle < -22.5) want.add('up');
+      if (angle > 22.5 && angle < 157.5) want.add('down');
+      if (angle > 112.5 || angle < -112.5) want.add('left');
+      if (angle > -67.5 && angle < 67.5) want.add('right');
+    }
+    for (const d of [...held]) if (!want.has(d)) { held.delete(d); release(DIRS[d], parts[d]); }
+    for (const d of want) if (!held.has(d)) { held.add(d); press(DIRS[d], parts[d]); }
+  };
+  dpad.addEventListener('pointerdown', (e) => { e.preventDefault(); wakeAudio(); pointer = e.pointerId; try { dpad.setPointerCapture(e.pointerId); } catch {} update(e); });
+  dpad.addEventListener('pointermove', (e) => { if (e.pointerId === pointer) update(e); });
+  const end = (e) => { if (e.pointerId !== pointer) return; pointer = null; for (const d of [...held]) { held.delete(d); release(DIRS[d], parts[d]); } };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => dpad.addEventListener(t, end));
+  return dpad;
+}
+
+/** Face buttons share one touch area so a thumb can roll from one button to the next, as on a real pad. */
+function buildFace() {
+  const face = el('div', 'zone', '<div class="well"></div>');
+  face.id = 'face';
+  const spots = {
+    diamond: { X: [67, 2], Y: [2, 67], A: [132, 67], B: [67, 132] },
+    pair: { [Object.keys(system.buttons)[0]]: [18, 90], [Object.keys(system.buttons)[1]]: [116, 44] },
+    row3: { A: [4, 104], B: [67, 70], C: [130, 36] },
+    one: { FIRE: [52, 52] },
+  }[system.face];
+  const buttons = [];
+  for (const [label, [left, top]] of Object.entries(spots)) {
+    const b = el('div', 'btn', label);
+    const big = system.face === 'one';
+    const color = system.color || COLORS[label] || '#d9302e';
+    const dark = /^[12]$/.test(label) || system.color === '#2f2c38';
+    b.style.cssText = `left:${left}px;top:${top}px;background:${color};${big ? 'width:96px;height:96px;font-size:18px;' : ''}${dark ? 'color:#c9c5dc;' : ''}`;
+    b.dataset.i = system.buttons[label];
+    face.appendChild(b);
+    buttons.push(b);
+  }
+  if (system.face === 'pair' || system.face === 'one') face.querySelector('.well').style.display = 'none';
+  const held = new Map();
+  const under = (e) => {
+    let best = null;
+    let bestD = Infinity;
+    for (const b of buttons) {
+      const r = b.getBoundingClientRect();
+      const d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+      if (d < bestD) { best = b; bestD = d; }
+    }
+    return best && bestD < best.getBoundingClientRect().width * 0.85 ? best : null;
+  };
+  const move = (e) => {
+    const now = under(e);
+    const was = held.get(e.pointerId) || null;
+    if (now === was) return;
+    if (was) release(Number(was.dataset.i), was);
+    if (now) press(Number(now.dataset.i), now);
+    held.set(e.pointerId, now);
+  };
+  face.addEventListener('pointerdown', (e) => { e.preventDefault(); wakeAudio(); try { face.setPointerCapture(e.pointerId); } catch {} move(e); });
+  face.addEventListener('pointermove', (e) => { if (held.has(e.pointerId)) move(e); });
+  const end = (e) => { const was = held.get(e.pointerId); held.delete(e.pointerId); if (was) release(Number(was.dataset.i), was); };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => face.addEventListener(t, end));
+  return face;
+}
+
+/** A single button that presses on touch and lets go on release. */
+function bindButton(node, index) {
+  node.addEventListener('pointerdown', (e) => { e.preventDefault(); wakeAudio(); try { node.setPointerCapture(e.pointerId); } catch {} press(index, node); });
+  ['pointerup', 'pointercancel'].forEach((t) => node.addEventListener(t, () => { if (node.classList.contains('down')) release(index, node); }));
+  return node;
+}
+
+function buildPad() {
+  const pad = document.getElementById('pad');
+  pad.append(buildDpad(), buildFace());
+  const small = el('div', 'small');
+  for (const [label, index] of Object.entries(system.small)) {
+    const p = el('div', 'pill', `<i></i>${label}`);
+    small.appendChild(bindButton(p, index));
+  }
+  pad.appendChild(small);
+  for (const [label, index] of Object.entries(system.shoulders || {})) {
+    const s = el('div', 'shoulder', label);
+    s.id = label === 'L' ? 'shL' : 'shR';
+    pad.appendChild(bindButton(s, index));
+  }
+  pad.hidden = false;
+}
+
+/** Portrait puts the controller under the game; landscape leaves the game in the middle with the controls at its sides. */
+function layout() {
+  const W = innerWidth;
+  const H = innerHeight;
+  const portrait = H > W;
+  document.body.className = portrait ? 'portrait' : 'landscape';
+  const screen = document.getElementById('screen').style;
+  const pad = document.getElementById('pad');
+  const dpad = document.getElementById('dpad');
+  const face = document.getElementById('face');
+  const small = pad.querySelector('.small');
+  if (!dpad) return;
+  if (portrait) {
+    const padH = Math.round(Math.min(H * 0.46, Math.max(330, H * 0.4)));
+    pad.style.cssText = `height:${padH}px;`;
+    screen.cssText = `top:0;height:${H - padH - (system.shoulders ? 18 : 0)}px;left:0;right:0;`;
+    const scale = Math.min(1.6, (W - 40) / 420, (padH - 90) / 220);
+    const mid = (padH - 70) / 2 + 10;
+    dpad.style.cssText = `left:${Math.max(16, W * 0.06)}px;top:${mid - 90 * scale}px;transform:scale(${scale});transform-origin:0 0;`;
+    face.style.cssText = `right:${Math.max(16, W * 0.05)}px;top:${mid - 100 * scale}px;transform:scale(${scale});transform-origin:100% 0;`;
+    small.style.cssText = `left:50%;transform:translateX(-50%);bottom:${18}px;`;
+  } else {
+    pad.style.cssText = '';
+    const side = Math.min(240, Math.max(200, (W - (H * 4) / 3) / 2));
+    screen.cssText = `top:0;bottom:0;height:auto;left:${side}px;right:${side}px;`;
+    dpad.style.cssText = `left:${(side - 180) / 2}px;bottom:70px;`;
+    face.style.cssText = `right:${(side - 200) / 2}px;bottom:60px;`;
+    small.style.cssText = `left:50%;transform:translateX(-50%);bottom:12px;`;
+  }
+}
+
+async function start() {
+  const id = params.get('id');
+  if (!id || !system) throw new Error('missing game details');
+  buildPad();
+  layout();
+  addEventListener('resize', layout);
+  const rom = await findRom(id, params.get('ext'));
+  const timer = setTimeout(() => fail('timed out'), 60000);
+  window.EJS_player = '#game';
+  window.EJS_core = system.core;
+  window.EJS_gameUrl = rom;
+  window.EJS_gameName = id;
+  window.EJS_pathtodata = DATA;
+  window.EJS_startOnLoaded = true;
+  window.EJS_color = '#7c5cff';
+  window.EJS_backgroundColor = '#000';
+  window.EJS_askBeforeExit = false;
+  window.EJS_onGameStart = () => {
+    clearTimeout(timer);
+    const status = document.getElementById('status');
+    if (status) status.remove();
+    report('ready');
+  };
+  const script = document.createElement('script');
+  script.src = `${DATA}loader.js`;
+  script.onerror = () => fail('emulator download failed');
+  document.body.appendChild(script);
+}
+
+['touchstart', 'touchmove', 'touchend', 'gesturestart', 'contextmenu', 'dblclick'].forEach((t) => window.addEventListener(t, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false }));
+start().catch((err) => fail(err.message));
+</script>
+</body>
+</html>

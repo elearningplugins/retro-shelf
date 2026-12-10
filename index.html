@@ -9,6 +9,9 @@
 <meta name="apple-mobile-web-app-title" content="Retro Shelf">
 <meta name="theme-color" content="#14121f">
 <title>Retro Shelf</title>
+<link rel="preconnect" href="https://archive.org" crossorigin>
+<link rel="preconnect" href="https://archive.org">
+<meta name="description" content="Find and play Internet Archive games full screen on an iPad: DOS, consoles, arcade and classic computers, with touch controls for DOS games.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
@@ -67,6 +70,10 @@
   .empty { color: var(--muted); padding: 30px 0; text-align: center; }
   #player { position: fixed; inset: 0; z-index: 20; background: #000; display: none; }
   #player.open { display: block; }
+  body.playing > header, body.playing > main { content-visibility: hidden; }
+  #results:empty { min-height: 80vh; }
+  #collections.loading { min-height: 227px; }
+  .card.more-colls { display: grid; place-items: center; text-align: center; padding: 16px; font-weight: 600; color: var(--accent); min-height: 180px; }
   #player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   #playerBar { position: absolute; top: calc(env(safe-area-inset-top) + 8px); right: calc(env(safe-area-inset-right) + 8px); z-index: 2; display: flex; gap: 6px; opacity: .35; transition: opacity .2s; }
   #playerBar:hover, #playerBar:focus-within, #playerBar.awake { opacity: 1; }
@@ -114,7 +121,7 @@
 <main>
   <nav class="crumbs" id="crumbs" aria-label="Collection path" hidden></nav>
   <section id="mine"></section>
-  <section id="collections"></section>
+  <section id="collections" class="loading"></section>
   <h2 id="resultsHead"><span>Results</span><small id="count"></small></h2>
   <div class="grid" id="results"></div>
   <button class="more" id="more" hidden>Load more</button>
@@ -233,6 +240,7 @@ async function rankedGames() {
 }
 
 async function search(append = false) {
+  state.searched = true;
   const seq = ++state.seq;
   if (!append) { state.page = 1; $('results').innerHTML = ''; $('count').textContent = 'Searching…'; renderCollections(); }
   try {
@@ -249,7 +257,7 @@ async function search(append = false) {
       docs = response.docs.filter((d) => !isBlocked(d));
     }
     if (!append && !docs.length) $('results').innerHTML = `<div class="empty">${state.sort === 'rating' ? 'No rated games here yet. Try Popular.' : 'No games found. Try fewer words or another platform.'}</div>`;
-    docs.forEach((d) => $('results').appendChild(card(d)));
+    docs.forEach((d, i) => $('results').appendChild(card(d, !append && i < EAGER_THUMBS)));
     const shown = $('results').querySelectorAll('.card').length;
     $('count').textContent = `${shown.toLocaleString()} of ${state.total.toLocaleString()}${state.sort === 'rating' ? ' rated' : ''}`;
     $('more').hidden = shown >= state.total;
@@ -275,11 +283,14 @@ function ratingLabel(d) {
   return r ? `★ ${r.stars.toFixed(1).replace(/\.0$/, '')} (${r.count.toLocaleString()})` : '';
 }
 
-function card(raw) {
+/** Thumbnails in the first screenful load at once, since one of them is usually the page's largest picture; the rest wait until scrolled near. */
+const EAGER_THUMBS = 12;
+
+function card(raw, eager = false) {
   const d = slim(raw);
   const btn = document.createElement('div');
   btn.className = 'card';
-  btn.innerHTML = `<button class="open" style="all:unset;display:block;cursor:pointer"><img class="thumb" loading="lazy" alt=""><div class="meta"><div class="title"></div><div class="sub"></div><div class="stats"></div></div></button><button class="star" aria-pressed="false" title="Favorite">☆</button>`;
+  btn.innerHTML = `<button class="open" style="all:unset;display:block;cursor:pointer"><img class="thumb" loading="${eager ? 'eager' : 'lazy'}"${eager ? ' fetchpriority="high"' : ''} alt=""><div class="meta"><div class="title"></div><div class="sub"></div><div class="stats"></div></div></button><button class="star" aria-pressed="false" title="Favorite">☆</button>`;
   const img = btn.querySelector('img');
   img.src = `https://archive.org/services/img/${encodeURIComponent(d.identifier)}`;
   btn.querySelector('.title').textContent = d.title;
@@ -403,6 +414,7 @@ function screenLabel() {
 }
 
 function cycleScreen() {
+  if (touch.console) { toast('The controller sizes the screen to fit'); return; }
   if (touch.on) {
     const w = gameWindow();
     const next = localStorage.getItem(`aspect:${current.identifier}`) === 'Fit' ? '4/3' : 'Fit';
@@ -453,14 +465,22 @@ const KB_ROWS = [
   ['Esc:Esc', 'Tab:Tab', 'Fn:Fn', 'Space:Space:w4', 'Left:◀', 'Up:▲', 'Down:▼', 'Right:▶', 'Hide:⌨︎▾'],
 ];
 
-let touch = { on: false, mode: '', meta: null, kbOpen: false, shift: false, fn: false };
+let touch = { on: false, console: false, mode: '', meta: null, kbOpen: false, shift: false, fn: false };
 
 function isDos(meta) { return /^dosbox/.test((meta && meta.emulator) || ''); }
 
+/** Consoles console.html runs with Retro Shelf's own controller, by archive.org's emulator name. */
+const CONSOLE_SYSTEMS = ['snes', 'nes', 'genesis', 'sms', 'gamegear', 'gba', 'a2600', 'a7800'];
+function consoleSystem(meta) {
+  const emulator = String((meta && meta.emulator) || '').toLowerCase();
+  return CONSOLE_SYSTEMS.includes(emulator) ? emulator : '';
+}
+
 /** The control style a game starts with: 'pad', 'tap', or '' for archive.org's player. */
 function touchModeFor(d, meta) {
-  if (!isDos(meta) || !meta.emulator_start) return '';
   const saved = localStorage.getItem(`touch:${d.identifier}`);
+  if (consoleSystem(meta)) return saved === '0' ? '' : 'pad';
+  if (!isDos(meta) || !meta.emulator_start) return '';
   if (saved !== null) return saved === '1' ? 'pad' : saved === '0' ? '' : saved;
   const name = `${d.title} ${d.identifier} ${asList(meta.title).join(' ')}`;
   if (!TOUCH_FIRST_RE.test(name)) return '';
@@ -491,9 +511,9 @@ function sendKey(code, pressed) {
 /** Called by touch.html when the emulator is ready or can't start. */
 window.touchStatus = (win, state, detail) => {
   const frame = $('frame');
-  if (!frame || frame.contentWindow !== win || !touch.on) return;
+  if (!frame || frame.contentWindow !== win || !(touch.on || touch.console)) return;
   if (state === 'failed') {
-    toast("Touch mode couldn't start this game, so it's using archive.org's player");
+    toast(touch.console ? "The controller couldn't start this game, so it's using archive.org's player" : "Touch mode couldn't start this game, so it's using archive.org's player");
     startGame(current, touch.meta, '');
   }
 };
@@ -604,6 +624,7 @@ function bindPad(el) {
 /** Starts the game either in Retro Shelf's own js-dos player with touch controls, or in archive.org's embed. */
 async function startGame(d, meta, mode) {
   touch.on = false;
+  touch.console = false;
   touch.meta = meta;
   touch.shift = false;
   touch.fn = false;
@@ -611,8 +632,15 @@ async function startGame(d, meta, mode) {
   $('player').classList.remove('touch');
   ['dpad', 'btns', 'kb'].forEach((id) => $(id).classList.remove('show'));
   $('pKb').hidden = true;
-  $('pTouch').hidden = !isDos(meta) || !meta.emulator_start;
+  const system = consoleSystem(meta);
+  $('pTouch').hidden = !system && (!isDos(meta) || !meta.emulator_start);
   showTouchMode(mode);
+  if (mode && system) {
+    touch.console = true;
+    mountFrame(`console.html#${new URLSearchParams({ id: d.identifier, system, ext: meta.emulator_ext || '' })}`);
+    $('frame').style.cssText = '';
+    return;
+  }
   if (mode) {
     const zip = await findZip(d.identifier);
     if (current !== d) return;
@@ -650,6 +678,13 @@ function setTouchMode(mode) {
 /** 🎮 cycles controller, tap and archive.org's player, remembered per game. */
 function cycleTouch() {
   if (!current || !touch.meta) return;
+  if (consoleSystem(touch.meta)) {
+    const next = touch.console ? '' : 'pad';
+    localStorage.setItem(`touch:${current.identifier}`, next || '0');
+    toast(next ? 'Controller on: the game restarts in Retro Shelf\'s player' : 'Controller off: using archive.org\'s player');
+    startGame(current, touch.meta, next);
+    return;
+  }
   const now = touch.on ? touch.mode : '';
   const next = TOUCH_MODES[(TOUCH_MODES.indexOf(now) + 1) % TOUCH_MODES.length];
   localStorage.setItem(`touch:${current.identifier}`, next || '0');
@@ -660,7 +695,7 @@ function cycleTouch() {
   else startGame(current, touch.meta, next);
 }
 
-function layoutPlayer() { if (touch.on) layoutTouch(); else layoutFrame(); }
+function layoutPlayer() { if (touch.console) { const f = $('frame'); if (f) f.style.cssText = ''; } else if (touch.on) layoutTouch(); else layoutFrame(); }
 
 function forget(id) {
   store.set('recent', store.get('recent').filter((r) => r.identifier !== id));
@@ -675,6 +710,7 @@ async function play(d, fromHash = false) {
   $('pInfo').href = `https://archive.org/details/${encodeURIComponent(d.identifier)}`;
   syncStar($('pStar'), d.identifier);
   $('player').classList.add('open');
+  document.body.classList.add('playing');
   $('player').setAttribute('aria-hidden', 'false');
   if (!fromHash) history.pushState({ play: d.identifier }, '', `#play=${encodeURIComponent(d.identifier)}&t=${encodeURIComponent(d.title)}`);
   goFullscreen();
@@ -707,11 +743,14 @@ function closePlayer(fromHash = false) {
   current = null;
   screenOptions = [];
   touch.on = false;
+  touch.console = false;
   $('player').classList.remove('touch');
   $('pKb').hidden = true;
   const old = $('frame');
   if (old) old.remove();
   $('player').classList.remove('open');
+  document.body.classList.remove('playing');
+  if (!state.searched) search();
   $('player').setAttribute('aria-hidden', 'true');
   document.title = 'Retro Shelf';
   exitFullscreen();
@@ -787,7 +826,10 @@ const COUNT_TTL_MS = 7 * 24 * 3600 * 1000;
 const COUNT_PARALLEL = 8;
 
 /** Playable-game counts for every collection under Everything playable, from scripts/build-collections.mjs. */
-const knownCounts = fetch('collections.json').then((res) => (res.ok ? res.json() : null)).then((data) => (data && data.playable === PLAYABLE ? data.games : {})).catch(() => ({}));
+const knownData = fetch('collections.json').then((res) => (res.ok ? res.json() : null)).then((data) => (data && data.playable === PLAYABLE ? data : {})).catch(() => ({}));
+const knownCounts = knownData.then((data) => data.games || {});
+/** How many collections with games sit inside each collection, so the row's space is held before it loads. */
+const knownInside = knownData.then((data) => data.inside || {});
 
 /** How many games in a collection Retro Shelf can play: from collections.json, or counted live and cached on the device for a week. */
 async function playableCount(id) {
@@ -820,7 +862,10 @@ async function renderCollections() {
   const seq = state.seq;
   const box = $('collections');
   const parent = state.path.length ? state.path[state.path.length - 1].id : chipCollection();
-  if (!parent || state.query.trim()) { box.innerHTML = ''; return; }
+  if (!parent || state.query.trim()) { box.innerHTML = ''; box.classList.remove('loading'); return; }
+  const inside = await knownInside;
+  if (seq !== state.seq) return;
+  if (inside[parent] > 0) { box.classList.add('loading'); box.innerHTML = '<h2><span>Collections</span><small>Loading…</small></h2>'; } else { box.innerHTML = ''; box.classList.remove('loading'); }
   try {
     const params = new URLSearchParams({ q: `collection:${parent} AND mediatype:collection`, rows: 500, output: 'json' });
     ['identifier', 'title', 'item_count', 'collection'].forEach((f) => params.append('fl[]', f));
@@ -829,35 +874,49 @@ async function renderCollections() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const listed = (await res.json()).response.docs.filter((d) => !isHiddenCollection(d) && Number(d.item_count) > 0);
     if (seq !== state.seq) return;
-    if (listed.length) box.innerHTML = `<h2><span>Collections</span><small>Checking ${listed.length.toLocaleString()} for games…</small></h2>`;
+    if (listed.length) { box.classList.add('loading'); box.innerHTML = `<h2><span>Collections</span><small>Checking ${listed.length.toLocaleString()} for games…</small></h2>`; }
     const counts = await mapLimited(listed, COUNT_PARALLEL, (d) => playableCount(d.identifier));
     if (seq !== state.seq) return;
     const docs = listed.filter((d, i) => counts[i] > 0);
     docs.forEach((d) => { d.games = counts[listed.indexOf(d)]; });
     box.innerHTML = '';
+    box.classList.remove('loading');
     if (!docs.length) return;
     const h = document.createElement('h2');
     h.innerHTML = '<span>Collections</span><small></small>';
     h.querySelector('small').textContent = docs.length.toLocaleString();
     const row = document.createElement('div');
     row.className = 'shelf';
-    for (const d of docs) {
-      const title = asList(d.title)[0] || d.identifier;
-      collectionTitles.set(d.identifier, title);
-      const c = document.createElement('button');
-      c.className = 'card coll';
-      c.innerHTML = '<img class="thumb" loading="lazy" alt=""><div class="meta"><div class="title"></div><div class="stats"></div></div>';
-      c.querySelector('img').src = `https://archive.org/services/img/${encodeURIComponent(d.identifier)}`;
-      c.querySelector('.title').textContent = shortCollectionTitle(title);
-      c.title = title;
-      c.querySelector('.stats').textContent = `${d.games.toLocaleString()} ${d.games === 1 ? 'game' : 'games'}`;
-      c.addEventListener('click', () => openCollection([...state.path, { id: d.identifier, title }]));
-      row.appendChild(c);
+    const addCards = (list) => list.forEach((d) => row.appendChild(collectionCard(d)));
+    addCards(docs.slice(0, FIRST_COLLECTIONS));
+    if (docs.length > FIRST_COLLECTIONS) {
+      const more = document.createElement('button');
+      more.className = 'card more-colls';
+      more.textContent = `Show all ${docs.length.toLocaleString()}`;
+      more.addEventListener('click', () => { more.remove(); addCards(docs.slice(FIRST_COLLECTIONS)); });
+      row.appendChild(more);
     }
     box.append(h, row);
   } catch {
-    if (seq === state.seq) box.innerHTML = '';
+    if (seq === state.seq) { box.innerHTML = ''; box.classList.remove('loading'); }
   }
+}
+
+/** Collection cards drawn at first; the rest wait for Show all, since 200 picture cards at once block the page for over a second. */
+const FIRST_COLLECTIONS = 24;
+
+function collectionCard(d) {
+  const title = asList(d.title)[0] || d.identifier;
+  collectionTitles.set(d.identifier, title);
+  const c = document.createElement('button');
+  c.className = 'card coll';
+  c.innerHTML = '<img class="thumb" loading="lazy" decoding="async" alt=""><div class="meta"><div class="title"></div><div class="stats"></div></div>';
+  c.querySelector('img').src = `https://archive.org/services/img/${encodeURIComponent(d.identifier)}`;
+  c.querySelector('.title').textContent = shortCollectionTitle(title);
+  c.title = title;
+  c.querySelector('.stats').textContent = `${d.games.toLocaleString()} ${d.games === 1 ? 'game' : 'games'}`;
+  c.addEventListener('click', () => openCollection([...state.path, { id: d.identifier, title }]));
+  return c;
 }
 
 function renderCrumbs() {
@@ -979,7 +1038,8 @@ window.addEventListener('popstate', fromHash);
 
 renderChips();
 renderMine();
-if (!new URLSearchParams(location.hash.slice(1)).get('c')) search();
+const startHash = new URLSearchParams(location.hash.slice(1));
+if (!startHash.get('c') && !startHash.get('play')) search();
 fromHash();
 if (navigator.standalone === false && /iPad|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document && !localStorage.getItem('hintShown')) {
   localStorage.setItem('hintShown', '1');

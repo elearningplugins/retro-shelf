@@ -4,7 +4,7 @@ A home-screen web app for finding and playing [Internet Archive Software Library
 
 - Search everything playable on archive.org (consoles, arcade, computers and Flash), or one platform: MS-DOS, Windows 3.x, Apple II, classic Mac, Commodore 64 or Amiga. Everything playable is the default; archive.org's emulator engine files are left out.
 - Only items archive.org can run in the browser are listed: software with an emulator set. About a third of archive.org's "software" in its emulation collection has none.
-- **Browse collections** the way archive.org groups them, such as Console Living Room › Sega Genesis/32X (12,359 games). Each collection shows how many playable games it holds, and the collections inside it. Collections with nothing playable are hidden. A path bar steps back out, and each collection gets its own `#c=` link, so Back and Add to Home Screen work. Search, sorts and Top rated work inside the collection you're in.
+- **Browse collections** the way archive.org groups them, such as Console Living Room › Sega Genesis/32X (12,359 games). Each collection shows how many playable games it holds, and the collections inside it. Collections with nothing playable are hidden. The first 24 show at once and Show all draws the rest. A path bar steps back out, and each collection gets its own `#c=` link, so Back and Add to Home Screen work. Search, sorts and Top rated work inside the collection you're in.
 - Flash is left out: anything that needs archive.org's Flash player (Ruffle), and its Flash collections. Shockwave games filed under Flash that run in DOSBox stay, as do DOS games misfiled there (such as Heart of China). Pasted Flash links are refused. Emulator files and Winamp skins are hidden from the collection list.
 - Each game shows its views on archive.org, such as 👁 14M views, and its rating when it has one.
 - Tap a game to play its `archive.org/embed/<id>` page in a full-screen frame, without the rest of the archive.org page.
@@ -14,12 +14,17 @@ A home-screen web app for finding and playing [Internet Archive Software Library
   - **Tap (👆):** the game fills the screen and taps on it are mouse clicks, for point-and-click games like Carmen Deluxe. Press and slide to drag. Each click is held at least 120 ms, because DOS games that check the mouse button now and then miss a quick tap.
   - Both have a full on-screen keyboard (⌨︎) with sticky ⇧ and Fn for F1–F10, and a hardware keyboard still works. A third press of 🎮 goes back to archive.org's player.
   - Carmen Sandiego games start in touch mode: Deluxe, CD and Where in Space in tap mode, the rest with the controller. Any other DOS game can switch with 🎮.
+- **On-screen controller** for consoles: SNES, NES, Genesis, Master System, Game Gear, Game Boy Advance, Atari 2600 and Atari 7800 games run in Retro Shelf's own player with [EmulatorJS](https://github.com/EmulatorJS/EmulatorJS), with a controller drawn for each system.
+  - Upright, the game sits at the top with the controller below it. Sideways, the game fills the middle with the d-pad on the left and the buttons on the right.
+  - SNES gets L and R, the d-pad, X, Y, A and B, Select and Start; NES gets B and A; Genesis gets A, B and C; Atari 2600 gets one FIRE button with Select and Reset.
+  - Slide a thumb across the d-pad for diagonals, or roll it from one face button to the next. Each press is held at least 60 ms so the game never misses a quick tap.
+  - The controller is on by default; 🎮 switches to archive.org's player and back, remembered per game.
 - **Top rated** sort: games are ranked by archive.org's own reviews. Each score is blended with the average in proportion to how few people rated it, so one 5-star review can't top the list. Cards show each game's rating, such as ★ 4.8 (13).
 - Star favorites; recently played games are kept too, both in the browser's local storage.
 - Paste any `archive.org/details/...` link into the search box to play that item directly.
 - Each game gets its own `#play=<id>` URL, so Share → Add to Home Screen while a game is open makes a one-tap icon for it.
 
-It is static files with no build step and no server: archive.org's search API allows cross-origin requests and its embed pages allow framing. Touch mode loads the game's zip from `cors.archive.org`, which allows this site, and boots it in `touch.html` using the item's `emulator_start` metadata. js-dos sits on its own page because its stylesheet resets every element on the page it loads into.
+It is static files with no build step and no server: archive.org's search API allows cross-origin requests and its embed pages allow framing. The console player, `console.html`, loads EmulatorJS and its cores from `cdn.emulatorjs.org` and the game file from `cors.archive.org`. Touch mode loads the game's zip from `cors.archive.org`, which allows this site, and boots it in `touch.html` using the item's `emulator_start` metadata. js-dos sits on its own page because its stylesheet resets every element on the page it loads into.
 
 ## Run locally
 
@@ -31,7 +36,8 @@ Then open http://localhost:8000.
 
 ## Limits
 
-- Touch mode is for DOS games only. Other platforms run in archive.org's own emulator inside a cross-origin frame, so this app can't add touch controls or an on-screen keyboard to them, and they need a hardware keyboard on iPad.
+- Touch controls cover DOS games and the eight consoles above. Other platforms, such as the C64, Amiga, Apple II and arcade, run in archive.org's own emulator inside a cross-origin frame, so this app can't add touch controls or an on-screen keyboard to them, and they need a hardware keyboard on iPad.
+- If EmulatorJS can't start a console game, Retro Shelf switches to archive.org's player.
 - Some DOS games may not start in touch mode, such as CD-ROM games or ones with unusual setups. If js-dos can't start a game, Retro Shelf switches to archive.org's player.
 
 ## Adult and Flash filter
@@ -40,7 +46,7 @@ The adult and Flash filter lives in `filter.js`: the excluded collections and wo
 
 ## Collection counts
 
-`collections.json` holds the playable-game count of every collection under archive.org's emulation collection, so the collection row shows up instantly. Rebuild it with `node scripts/build-collections.mjs` (no login; it takes about 8 minutes). A collection missing from the file is counted live and cached on the device for a week.
+`collections.json` holds the playable-game count of every collection under archive.org's emulation collection, and how many collections with games sit inside each one, so the collection row shows up instantly and its space is held before it loads. Rebuild it with `node scripts/build-collections.mjs` (no login; it takes about 8 minutes). A collection missing from the file is counted live and cached on the device for a week.
 
 ## Playtests
 
