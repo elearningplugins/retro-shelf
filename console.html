@@ -65,6 +65,7 @@
 <div id="screen"><div id="game"></div></div>
 <div id="status">Loading the game…</div>
 <div id="pad" hidden></div>
+<script src="audio-unlock.js"></script>
 <script>
 const params = new URLSearchParams(location.hash.slice(1));
 const DATA = 'https://cdn.emulatorjs.org/stable/data/';
@@ -113,12 +114,9 @@ function sendInput(index, value) {
   if (emu && emu.gameManager) emu.gameManager.simulateInput(0, index, value);
 }
 
-/** Wakes the game's sound on the first touch, since Safari keeps audio silent until the player touches the page itself. */
+/** Wakes the game's sound on a press too; audio-unlock.js does the same when the finger lifts, which is when Safari allows it. */
 function wakeAudio() {
-  try {
-    const al = window.EJS_emulator && window.EJS_emulator.Module && window.EJS_emulator.Module.AL;
-    if (al && al.currentCtx && al.currentCtx.audioCtx && al.currentCtx.audioCtx.state !== 'running') al.currentCtx.audioCtx.resume();
-  } catch {}
+  if (window.unlockAudio) window.unlockAudio();
 }
 
 /** Holds a button down and lets go no sooner than MIN_PRESS_MS later. */
@@ -303,7 +301,7 @@ async function start() {
   document.body.appendChild(script);
 }
 
-['touchstart', 'touchmove', 'touchend', 'gesturestart', 'contextmenu', 'dblclick'].forEach((t) => window.addEventListener(t, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false }));
+['touchstart', 'touchmove', 'gesturestart', 'contextmenu', 'dblclick'].forEach((t) => window.addEventListener(t, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false }));
 start().catch((err) => fail(err.message));
 </script>
 </body>

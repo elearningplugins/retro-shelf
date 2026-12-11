@@ -42,7 +42,8 @@ It also notes the feelings that matter here:
 | 6. Everything playable by default; every emulator fills the screen; views on cards | this commit | 8 | 8 | 9 | 9 |
 | 7. Browse archive.org's collections; Flash removed | `34c37c6` | 9 | 8 | 9 | 9 |
 | 8. Only playable games and collections | `dbb964e` | 9 | 8 | 9 | 9 |
-| 9. Console controller; Lighthouse speed fixes | this commit | 9 | 9 | 9 | 9 |
+| 9. Console controller; Lighthouse speed fixes | `e841e0c` | 9 | 9 | 9 | 9 |
+| 10. Sound on iPhone | this commit | 9 | 9 | 9 | 9 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -273,7 +274,7 @@ Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 **Feelings**
 - Confusion removed: tapping a collection never leads to "No games found".
 
-## Build 9: Console controller; Lighthouse speed fixes (this commit)
+## Build 9: Console controller; Lighthouse speed fixes (`e841e0c`)
 
 **From the person playing**
 - "run a lighthouse perf audit on everythig"
@@ -326,3 +327,25 @@ Controller, in WebKit at iPhone 14 Pro Max and iPad Pro 11 sizes (an emulated de
 **Feelings**
 - Delight: tapping a console game now gives a controller instead of a picture you can't touch.
 - Risk: sound on iPhone starts on the first press of a controller button; if a game stays silent, that's where to look.
+
+## Build 10: Sound on iPhone (this commit)
+
+**From the person playing**
+- "on my iphone, I don't hear any sound"
+- "no game pad shows for me on this on my iphone", for the Super Mario World link. The live site does show the controller there; the phone was running the page from before the push. GitHub Pages lets browsers keep a page for 10 minutes, and opening a `#play=` link in a tab that already has Retro Shelf open doesn't reload it.
+
+**Causes**
+- Emulator sound in Safari obeys the ringer switch, so with the switch on silent, games are muted even though videos play.
+- Safari starts web sound only when a finger lifts (or on a click or key press). The controller tried to start it when a finger pressed down, and the page also blocked the lift event.
+
+**Changes**
+- `audio-unlock.js`, loaded before the emulator on both player pages (`console.html` and `touch.html`), tells Safari the page plays media (`navigator.audioSession.type = 'playback'`, Safari 17 and later), so the silent switch no longer mutes it.
+- It also keeps track of every audio context the emulator makes. On every lifted finger, click and key press, it resumes them and plays a silent sample, which is what unlocks sound on iPhone.
+- The controller page no longer blocks the lift event.
+
+**Checks**
+- Super Mario World (EmulatorJS) and Carmen Sandiego (js-dos) still start. The fix finds each one's audio and sets the page to playback.
+- Headless WebKit doesn't enforce iPhone's sound rules, so only a real iPhone can confirm sound. Check with the silent switch both on and off.
+
+**Ratings**
+- Unchanged at 9 / 9 / 9 / 9 until sound is heard on the phone. Silent games would cut Fun.
