@@ -680,7 +680,11 @@ function layoutTouch() {
     const scale = Math.min(1, (H - inset.bottom - 70) / 200);
     dpad.cssText = `left:${inset.left + (G - 180 * scale) / 2}px;top:24px;transform:scale(${scale});transform-origin:0 0;`;
     btns.cssText = `right:${inset.right + (G - 142 * scale) / 2}px;top:16px;transform:scale(${scale});transform-origin:100% 0;`;
-    pills.cssText = `right:${inset.right + Math.max(8, (G - 220) / 2)}px;bottom:${inset.bottom + 12}px;`;
+    // The three pills are wider than one side strip, so they split like Select and Start: WRITE and KEYBOARD under the d-pad, MENU under the buttons.
+    pills.cssText = `left:${inset.left}px;right:${inset.right}px;bottom:${inset.bottom + 12}px;height:40px;`;
+    $('pillWrite').style.cssText = `position:absolute;left:${G / 2 - 76}px;bottom:0;`;
+    $('pillKb').style.cssText = `position:absolute;left:${G / 2 + 6}px;bottom:0;`;
+    $('pillMenu').style.cssText = `position:absolute;right:${G / 2 - 30}px;bottom:0;`;
     $('padBody').style.cssText = '';
   } else {
     // The game starts right under the status bar; the controller body fills the rest.
@@ -696,6 +700,7 @@ function layoutTouch() {
     dpad.cssText = `left:${Math.max(18, W * 0.06)}px;top:${mid - 90 * scale}px;transform:scale(${scale});transform-origin:0 0;`;
     btns.cssText = `right:${Math.max(18, W * 0.06)}px;top:${mid - 135 * scale}px;transform:scale(${scale});transform-origin:100% 0;`;
     pills.cssText = `left:50%;transform:translateX(-50%);bottom:${inset.bottom + 14}px;`;
+    ['pillWrite', 'pillKb', 'pillMenu'].forEach((id) => { $(id).style.cssText = ''; });
   }
   $('dpad').classList.add('show');
   $('btns').classList.add('show');
