@@ -414,7 +414,6 @@ function screenLabel() {
 }
 
 function cycleScreen() {
-  if (touch.console) { toast('The controller sizes the screen to fit'); return; }
   if (touch.on) {
     const w = gameWindow();
     const next = localStorage.getItem(`aspect:${current.identifier}`) === 'Fit' ? '4/3' : 'Fit';
@@ -634,6 +633,8 @@ async function startGame(d, meta, mode) {
   $('pKb').hidden = true;
   const system = consoleSystem(meta);
   $('pTouch').hidden = !system && (!isDos(meta) || !meta.emulator_start);
+  // The controller already sizes the picture to fit, so the screen-size button has nothing to do there.
+  $('pSize').hidden = Boolean(mode && system);
   showTouchMode(mode);
   if (mode && system) {
     touch.console = true;

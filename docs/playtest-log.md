@@ -46,7 +46,8 @@ It also notes the feelings that matter here:
 | 10. Sound on iPhone; controller game no longer frozen | `f79f241` | 9 | 9 | 9 | 9 |
 | 11. Button playtest; 6-button Genesis; more consoles; safe areas; console-style pads | `9b624a4` | 9 | 9 | 9 | 9 |
 | 12. Full speed after coming back; new tap-to-play screen | `fdc8088` | 9 | 9 | 9 | 9 |
-| 13. Controller re-fits after rotating while away | this commit | 9 | 9 | 9 | 9 |
+| 13. Controller re-fits after rotating while away | `cf32fb5` | 9 | 9 | 9 | 9 |
+| 14. Screen-size button hidden on console games | this commit | 9 | 9 | 9 | 9 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -419,7 +420,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** unchanged at 9 / 9 / 9 / 9.
 
-## Build 13: Controller re-fits after rotating while away (this commit)
+## Build 13: Controller re-fits after rotating while away (`cf32fb5`)
 
 **From the person playing:** "I was playing a game in landscape, clicked on the internet archive button, switched to portrait, pressed back on the browser" and the game came back still laid out sideways, squeezed into the top of the upright screen.
 
@@ -428,5 +429,15 @@ Street Fighter II was also played from the title through mode select and Player 
 **Change:** on page show, visibility return, orientation change and a portrait/landscape media change, Retro Shelf re-fits the player to the visible screen a few times as the phone settles, re-measures the safe areas, and tells `console.html` to lay itself out again.
 
 **Checks** (WebKit, iPhone 14 Pro Max): sideways 814×380 → rotated upright 430×932 portrait → player forced back to the old 932×430 shape and a restore `pageshow` fired → 430×932 portrait → rotated back sideways 932×430 landscape. Super Mario World kept running throughout.
+
+**Ratings:** unchanged at 9 / 9 / 9 / 9.
+
+## Build 14: Screen-size button hidden on console games (this commit)
+
+**From the person playing:** "does the full screen arrow button really do anything on an iphone. is it needed there?"
+
+**Answer and change:** the ⤢ button isn't full screen (iPhone Safari allows that only for video); it cycles the picture's size. That helps DOS games (4:3 or stretched) and archive.org's player (its sizes), but with the controller it only showed a message. It's now hidden while the controller runs and comes back when switching to archive.org's player or opening another game.
+
+**Checks** (WebKit, iPhone 14 Pro Max): Super Mario World with the controller hides ⤢; the same game on archive.org's player shows it; Carmen Sandiego (DOS) shows it.
 
 **Ratings:** unchanged at 9 / 9 / 9 / 9.
