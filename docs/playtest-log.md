@@ -746,7 +746,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** Ease 9. Not yet played by a person.
 
-## Build 36: Lowercase a written with a finger (this commit)
+## Build 36: Lowercase a written with a finger (`32f899b`)
 
 **From the person playing:** "the system has a hard time with lowercase a".
 
@@ -757,3 +757,11 @@ Street Fighter II was also played from the title through mode select and Player 
 **Checks:** a circle plus a stem 2, 6 and 10 px to its right now reads "a" (still "01" as a number); 300 random 3-6 letter words from held-out writers read the same with and without the join (194 exactly right, 281 with the right letter count), so nothing else regressed.
 
 **Ratings:** Ease 9. Not yet played by a person.
+
+## Build 37: The fully trained letters model (this commit)
+
+**Change:** the letters model after all 4 training passes replaces the interim one from pass 2; the README credits EMNIST and UJI Pen Characters v2 (CC BY 4.0) and describes writing names and locking buttons.
+
+**Checks** (held-out writers 51-60, interim → final): single letters 93.2% → 93.8% (right letter in the top 4: 99.4% → 99.3%); 300 random words exactly right 194 → 195; five-letter words read as words 96.4% → 97.7%, numbers still kept as numbers about 98% of the time. "Brian" from three writers' strokes is unchanged (one exact; writer 53's r and a still misread).
+
+**Ratings:** unchanged. Not yet played by a person.
