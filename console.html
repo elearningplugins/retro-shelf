@@ -97,9 +97,15 @@
 <div id="screen"><div id="game"></div><div id="hint" hidden><div class="play"></div><b>Tap to play</b><button id="startOver" type="button" hidden>Start over</button></div></div>
 <div id="status">Loading the game…</div>
 <div id="pad" hidden></div>
-<script src="audio-unlock.js?v=32"></script>
-<script src="saves.js?v=32"></script>
+<script src="audio-unlock.js?v=33"></script>
+<script src="saves.js?v=33"></script>
 <script>
+// Every sound context and WebGL canvas the emulator makes is remembered, so leaving the game can release them at once instead of whenever Safari collects the removed page.
+const audioContexts = [];
+for (const name of ['AudioContext', 'webkitAudioContext']) {
+  const Real = window[name];
+  if (Real) window[name] = class extends Real { constructor(...a) { super(...a); audioContexts.push(this); } };
+}
 const params = new URLSearchParams(location.hash.slice(1));
 const DATA = 'https://cdn.emulatorjs.org/stable/data/';
 
@@ -127,6 +133,9 @@ const DIRS = { up: 4, down: 5, left: 6, right: 7 };
 const MIN_PRESS_MS = 60;
 
 const system = SYSTEMS[params.get('system')];
+/** Genesis games that use Sega's six-button pad (X, Y, Z and MODE), mostly fighting games; every other Genesis game gets the three-button pad. */
+const SIX_BUTTON_RE = /street[\W_]*fighter|mortal[\W_]*kombat[\W_]*(ii|2|3)|ultimate[\W_]*mortal|eternal[\W_]*champions|comix[\W_]*zone|weaponlord|samurai[\W_]*shodown|primal[\W_]*rage|virtua[\W_]*fighter|ballz|batman[\W_]*forever|justice[\W_]*league|fatal[\W_]*fury|art[\W_]*of[\W_]*fighting|clay[\W_]*fighter|rise[\W_]*of[\W_]*the[\W_]*robots|shaq[\W_]*fu|x[\W_]*men[\W_]*2|power[\W_]*instinct|super[\W_]*sf/i;
+if (system && system.face === 'six' && !SIX_BUTTON_RE.test(`${params.get('t') || ''} ${params.get('id') || ''}`)) Object.assign(system, { face: 'three', buttons: { A: 1, B: 0, C: 8 }, small: { START: 3 } });
 const MAME_ENGINE = 'https://cors.archive.org/cors/emularity_engine_v1/';
 /** Keyboard keys the MAME handhelds read, by the names archive.org's key lists use; arrows are RetroPad-style 4 to 7 so the d-pad works unchanged. */
 const KEYS = { 4: ['ArrowUp', 'ArrowUp', 38], 5: ['ArrowDown', 'ArrowDown', 40], 6: ['ArrowLeft', 'ArrowLeft', 37], 7: ['ArrowRight', 'ArrowRight', 39] };
@@ -314,6 +323,7 @@ function buildFace() {
     pair: { [Object.keys(system.buttons)[0]]: [18, 90], [Object.keys(system.buttons)[1]]: [116, 44] },
     six: { X: [10, 28], Y: [74, 12], Z: [138, -4], A: [4, 108], B: [68, 92], C: [132, 76] },
     one: { FIRE: [52, 52] },
+    three: { A: [4, 92], B: [68, 70], C: [132, 48] },
   }[system.face] || (system.face === 'hh' ? handheldSpots() : {});
   const buttons = [];
   for (const [label, [left, top]] of Object.entries(spots)) {
@@ -323,7 +333,7 @@ function buildFace() {
     const color = upper ? '#5d596d' : system.color || COLORS[label] || '#d9302e';
     const dark = /^[12]$/.test(label) || system.color === '#2f2c38';
     const hhLabel = system.face === 'hh' ? `font-size:${label.length > 6 ? 12 : 15}px;line-height:1.05;text-align:center;padding:4px;box-sizing:border-box;color:rgba(255,255,255,.92);background:${['#d9302e', '#f2a516', '#2457c5', '#1f9a4c'][Object.keys(spots).indexOf(label)]};` : '';
-    const size = big ? `width:96px;height:96px;font-size:18px;${hhLabel}` : hhLabel ? hhLabel : system.face === 'six' ? `width:${upper ? 54 : 62}px;height:${upper ? 54 : 62}px;font-size:${upper ? 20 : 24}px;` : '';
+    const size = big ? `width:96px;height:96px;font-size:18px;${hhLabel}` : hhLabel ? hhLabel : system.face === 'three' ? 'width:64px;height:64px;font-size:24px;' : system.face === 'six' ? `width:${upper ? 54 : 62}px;height:${upper ? 54 : 62}px;font-size:${upper ? 20 : 24}px;` : '';
     b.style.cssText = `left:${left}px;top:${top}px;background:${color};${size}${dark ? 'color:#c9c5dc;' : ''}`;
     b.dataset.i = system.buttons[label];
     face.appendChild(b);
@@ -445,10 +455,12 @@ function layout() {
     const side = Math.min(240, Math.max(200, (W - iL - iR - (H * 4) / 3) / 2));
     screen.cssText = `top:${iT}px;bottom:${iB + 46}px;height:auto;left:${iL + side}px;right:${iR + side}px;`;
     // L and R sit below Retro Shelf's button bar, and the d-pad and buttons fit the space under them.
-    const shoulderTop = Math.max(iT + 10, bar + 6);
-    const top = system.shoulders ? shoulderTop + 56 : Math.max(iT + 16, bar);
-    const scale = Math.max(0.55, Math.min(1.2, (H - iB - top - 16) / 210, (side - 8) / 200));
-    // The d-pad and buttons sit high, just under L and R, where thumbs rest holding a phone sideways.
+    const highestShoulder = Math.max(iT + 10, bar + 6);
+    const highest = system.shoulders ? highestShoulder + 56 : Math.max(iT + 16, bar);
+    const scale = Math.max(0.55, Math.min(1.2, (H - iB - highest - 16) / 210, (side - 8) / 200));
+    // The d-pad and buttons are centred top to bottom on each side (on a phone they fill the height anyway), with L and R just above them.
+    const top = Math.max(highest, (H - iB - 210 * scale) / 2);
+    const shoulderTop = system.shoulders ? top - 56 : highestShoulder;
     dpad.style.cssText = `left:${iL + (side - 180 * scale) / 2}px;top:${top + 10}px;transform:scale(${scale});transform-origin:0 0;`;
     face.style.cssText = `right:${iR + (side - 200 * scale) / 2}px;top:${top}px;transform:scale(${scale});transform-origin:100% 0;`;
     small.style.cssText = `left:50%;transform:translateX(-50%);bottom:${iB + 6}px;`;
@@ -556,6 +568,48 @@ window.startOver = () => {
 };
 
 /** Retro Shelf's menu pauses the game while it is open. */
+/** Stops the game and frees its sound and graphics before Retro Shelf removes this page. */
+window.teardown = () => {
+  clearInterval(speedTimer);
+  try { if (window.EJS_emulator && window.EJS_emulator.pause) window.EJS_emulator.pause(); } catch {}
+  for (const ctx of audioContexts) try { ctx.close(); } catch {}
+  for (const canvas of document.querySelectorAll('canvas')) {
+    for (const kind of ['webgl2', 'webgl']) {
+      try { const gl = canvas.getContext(kind); const lose = gl && gl.getExtension('WEBGL_lose_context'); if (lose) { lose.loseContext(); break; } } catch {}
+    }
+  }
+  try { if (window.Module && window.Module.pauseMainLoop) window.Module.pauseMainLoop(); } catch {}
+};
+
+/** Emulated frames per second, checked every 5 s while playing; below 50 a note says the game is running slowly, since an iPad or iPhone should reach 60. */
+let speedTimer = 0;
+let slowShown = false;
+function watchSpeed() {
+  const gm = window.EJS_emulator && window.EJS_emulator.gameManager;
+  if (!gm || !gm.getFrameNum) return;
+  let last = gm.getFrameNum();
+  let lastAt = performance.now();
+  let slow = 0;
+  speedTimer = setInterval(() => {
+    const now = performance.now();
+    const frames = gm.getFrameNum();
+    const fps = ((frames - last) * 1000) / (now - lastAt);
+    last = frames;
+    lastAt = now;
+    window.lastSpeed = Math.round(fps);
+    // A paused game, a menu or a background tab makes no frames and says nothing about speed.
+    if (document.hidden || fps < 5 || (window.EJS_emulator && window.EJS_emulator.paused)) { slow = 0; return; }
+    slow = fps < 50 ? slow + 1 : 0;
+    if (slow >= 2 && !slowShown) {
+      slowShown = true;
+      const capped = fps > 27 && fps < 33;
+      lockNote(capped ? `Running at ${Math.round(fps)} of 60 frames a second: Low Power Mode may be on` : `Running slowly: ${Math.round(fps)} of 60 frames a second. Closing other tabs and apps can help`);
+      lockNote.timer && clearTimeout(lockNote.timer);
+      lockNote.timer = setTimeout(() => { document.getElementById('lockNote').style.opacity = '0'; }, 6000);
+    }
+  }, 5000);
+}
+
 window.menuOpened = () => { suspendLocks(true); window.saveNow(); if (window.EJS_emulator && window.EJS_emulator.pause && !choosing) window.EJS_emulator.pause(); };
 window.menuClosed = () => { if (window.EJS_emulator && window.EJS_emulator.play && !choosing) window.EJS_emulator.play(); suspendLocks(false); };
 window.addEventListener('pageshow', () => { if (window.EJS_emulator && window.EJS_emulator.started) waitForSound(true); });
@@ -656,6 +710,7 @@ async function start() {
     savedRecord = await saved;
     try { restoreSram(savedRecord && savedRecord.sram); } catch {}
     if (!(savedRecord && savedRecord.state && offerResume(savedRecord))) waitForSound();
+    watchSpeed();
   };
   const script = document.createElement('script');
   script.src = `${DATA}loader.js`;

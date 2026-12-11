@@ -415,9 +415,18 @@ function renderMine() {
 let current = null;
 
 /** Builds a fresh iframe per game, because changing an existing frame's src adds history entries that hijack Back. */
-function mountFrame(src) {
+/** Removes the game's frame, first letting it stop and free its sound and graphics. */
+function removeFrame() {
   const old = $('frame');
-  if (old) old.remove();
+  if (!old) return;
+  try { if (old.contentWindow && old.contentWindow.teardown) old.contentWindow.teardown(); } catch {}
+  try { if (old.contentWindow && old.contentWindow.ci && old.contentWindow.ci.exit) old.contentWindow.ci.exit(); } catch {}
+  old.src = 'about:blank';
+  old.remove();
+}
+
+function mountFrame(src) {
+  removeFrame();
   const frame = document.createElement('iframe');
   frame.id = 'frame';
   frame.title = 'Game';
@@ -564,7 +573,7 @@ let touch = { on: false, console: false, mode: '', meta: null, kbOpen: false, sh
 function isDos(meta) { return /^dosbox/.test((meta && meta.emulator) || ''); }
 
 /** Bumped with each player change, so a phone that cached the old console.html or touch.html loads the new one. */
-const PLAYER_VERSION = '32';
+const PLAYER_VERSION = '33';
 
 /** Consoles console.html runs with Retro Shelf's own controller: archive.org's emulator names, several per console, and the controller each gets. */
 const CONSOLE_SYSTEMS = { snes: 'snes', nes: 'nes', genesis: 'genesis', megadriv: 'genesis', megadrij: 'genesis', sms: 'sms', smsj: 'sms', sg1000: 'sg1000', gamegear: 'gamegear', gba: 'gba', gameboy: 'gb', gbcolor: 'gb', tg16: 'pce', ngpc: 'ngp', lynx: 'lynx', a2600: 'a2600', a7800: 'a7800' };
@@ -807,7 +816,7 @@ async function startGame(d, meta, mode) {
   closeConsoleMenu(false);
   if (mode && system) {
     touch.console = true;
-    mountFrame(`console.html?v=${PLAYER_VERSION}#${new URLSearchParams({ id: d.identifier, system, ext: meta.emulator_ext || '', driver: meta.emulator || '' })}`);
+    mountFrame(`console.html?v=${PLAYER_VERSION}#${new URLSearchParams({ id: d.identifier, system, ext: meta.emulator_ext || '', driver: meta.emulator || '', t: d.title || '' })}`);
     $('frame').style.cssText = '';
     $('frame').addEventListener('load', sendInsets);
     return;
@@ -967,8 +976,7 @@ async function play(d, fromHash = false) {
   saveConsole();
   current = d;
   screenOptions = [];
-  const old = $('frame');
-  if (old) old.remove();
+  removeFrame();
   syncStar($('pStar'), d.identifier);
   $('player').classList.add('open');
   document.body.classList.add('playing');
@@ -1013,8 +1021,7 @@ function closePlayer(fromHash = false) {
   $('pWrite').hidden = true;
   $('pClear').hidden = true;
   closeWrite();
-  const old = $('frame');
-  if (old) old.remove();
+  removeFrame();
   $('player').classList.remove('open');
   document.body.classList.remove('playing');
   if (!state.searched) search();
@@ -1134,8 +1141,9 @@ async function renderCollections() {
   if (seq !== state.seq) return;
   if (inside[parent] > 0) { box.classList.add('loading'); box.innerHTML = '<h2><span>Collections</span><small>Loading…</small></h2>'; } else { box.innerHTML = ''; box.classList.remove('loading'); }
   try {
-    const params = new URLSearchParams({ q: `collection:${parent} AND mediatype:collection`, rows: 500, output: 'json' });
-    ['identifier', 'title', 'item_count', 'collection'].forEach((f) => params.append('fl[]', f));
+    // Blocked collections are left out by the query, because asking for each collection's own parent list made this answer 650 KB instead of 28 KB.
+    const params = new URLSearchParams({ q: `collection:${parent} AND mediatype:collection AND -collection:(${BLOCKED_COLLECTIONS.join(' OR ')})`, rows: 500, output: 'json' });
+    ['identifier', 'title', 'item_count'].forEach((f) => params.append('fl[]', f));
     params.append('sort[]', 'downloads desc');
     const res = await fetch(`${API}?${params}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);

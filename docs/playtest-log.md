@@ -794,3 +794,22 @@ Street Fighter II was also played from the title through mode select and Player 
 - Crash Team Racing, JoJo's Bizarre Adventure, Pepsiman (PlayStation) and The Simpsons (arcade) use archive.org's player, as designed for now.
 
 **Bugs found:** none new. Only Doom 2's missing title rule and the PlayStation and arcade gaps above stand out.
+
+## Build 39: iPad layout, three-button Genesis, faster shelf, clean game exits (this commit)
+
+**From the person playing** (iPad Air): Super Mario World's controls "aren't centered in the middle of the screen when in landscape ... they're pushed way up"; Sonic Classic Heroes shows X, Y and Z as well as A, B and C; SNES and Genesis performance "was awful"; "are games not unloading properly if you go from one game to another".
+
+**Changes:**
+- Sideways, the d-pad and buttons are centred top to bottom on each side, with L and R just above them; on phones they already filled the height, so they barely move.
+- Genesis games get Sega's three-button pad (A, B, C and START); the six-button pad (X, Y, Z, MODE) stays only for games that use it, mostly fighting games (Street Fighter II, Mortal Kombat II and 3, Eternal Champions, Comix Zone and others, by title).
+- Leaving a game now stops it, closes its sound and releases its graphics before its page is removed, instead of waiting for Safari to collect the page; DOS games are told to exit too.
+- While a console game plays, its speed is checked every 5 s; below 50 of 60 frames a second for 10 s, a note says so, and suggests Low Power Mode when it is held at 30.
+- The shelf's collection list no longer asks archive.org for each collection's parents: that answer drops from 657 KB (uncompressed) to 28 KB, and blocked collections are left out by the query instead (the same 276 collections show).
+
+**Checks:**
+- Responsive (WebKit): SNES, Genesis and GBA on iPhone SE, iPhone 14 Pro Max, iPad mini, iPad Air and iPad Pro 12.9, upright and sideways. All 30 layouts keep controls on screen and off the game, with no overlaps; sideways the d-pad sits within 8% of the middle (iPad Air: 319-492 of 820).
+- Speed: Retro Shelf's controller page matches a bare EmulatorJS page. Super Mario World and Sonic Classic Heroes emulate at 60 fps in Chrome, still 59-60 with the CPU slowed 4× and 6×, and at 57-58 in WebKit, also when opened from the shelf and after switching games. So the slowness on the iPad is not from Retro Shelf's own code; the speed note will show what the iPad really reaches.
+- Memory (Chrome, 6 game switches): each removed game's page is freed (1 live document back on the shelf). Replaying a game adds 11-14 MB, which is engine caching, not a per-switch leak. After the change, a game's sound context is closed, its WebGL context lost and no frames run.
+- Lighthouse (mobile): shelf performance 75 live → 97 locally with this change (largest paint 8.2 s → 2.5 s), accessibility and best practices 100. The game page scores 37, almost all of it EmulatorJS compiling its core at start (about 4 s of main-thread work on a slowed CPU), not play speed.
+
+**Ratings:** Fit 9, Ease 9. Not yet played by a person.
