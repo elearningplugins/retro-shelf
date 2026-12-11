@@ -185,6 +185,36 @@
     return keep;
   }
 
+  /** Joins a lone downstroke to the round shape just left of it, as fingers write a, d, g and q: when it is about as tall as the shape (a), or nearly touches it (d, g, q); a taller l after an o stays apart. */
+  function joinStems(groups) {
+    const box = (g) => { let t = Infinity, u = -Infinity; for (const s of g.strokes) for (const p of s) { t = Math.min(t, p.y); u = Math.max(u, p.y); } return { t, u, h: Math.max(1, u - t), w: g.b - g.a }; };
+    const out = [];
+    for (const g of groups) {
+      const prev = out[out.length - 1];
+      if (prev && g.strokes.length === 1) {
+        const pb = box(prev), gb = box(g);
+        const stem = gb.w < gb.h * 0.3, round = pb.w > pb.h * 0.5, gap = g.a - prev.b;
+        const sameHeight = Math.abs(gb.t - pb.t) < pb.h * 0.3 && Math.abs(gb.u - pb.u) < pb.h * 0.35;
+        if (stem && round && (gap < pb.h * 0.12 || (gap < pb.h * 0.35 && sameHeight))) {
+          prev.strokes.push(...g.strokes); prev.b = Math.max(prev.b, g.b);
+          continue;
+        }
+      }
+      out.push(g);
+    }
+    return out;
+  }
+
+  /** Reads strokes as a word: dots and a, d, g, q stems joined to their letters. */
+  function readLetters(strokes, opt) {
+    if (!letterNet) return '';
+    return joinStems(joinDots(groupStrokes(strokes, opt))).map((g) => {
+      const pl = classify(rasterize(g.strokes), letterNet);
+      let best = 0; for (let i = 1; i < pl.length; i++) if (pl[i] > pl[best]) best = i;
+      return String.fromCharCode(97 + best);
+    }).join('');
+  }
+
   function readBoth(strokes, opt) {
     if (!net || !letterNet) return null;
     const groups = joinDots(groupStrokes(strokes, opt));
@@ -198,5 +228,5 @@
     });
   }
 
-  window.Digits = { load, loadLetters, read, readBoth, classify, rasterize, groupStrokes, ready: () => !!net, lettersReady: () => !!letterNet };
+  window.Digits = { load, loadLetters, read, readBoth, readLetters, classify, rasterize, groupStrokes, ready: () => !!net, lettersReady: () => !!letterNet };
 })();

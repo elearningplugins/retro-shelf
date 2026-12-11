@@ -731,7 +731,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** Ease 9. Not yet played by a person.
 
-## Build 35: Names stay names; a big < deletes one (this commit)
+## Build 35: Names stay names; a big < deletes one (`a954a94`)
 
 **From the person playing:** in Oregon Trail Deluxe's name screen, "any time I write an i, it thinks it's a letter 1 and then it goes to the other people in your wagon ... if I'm writing letters, it should know that I'm most likely going to continue writing letters"; then "if I write a big < left arrow, it should delete the last number or letter".
 
@@ -743,5 +743,17 @@ Street Fighter II was also played from the title through mode select and Player 
 - One big "<" stroke (straight arms meeting at a sharp point on the left, at least a fifth of the game's height) presses Backspace once and shows "Deleted one"; a rounded c or a small < is still read as writing. The tip mentions it. PLAYER_VERSION 30.
 
 **Checks** (WebKit, iPhone 14 Pro Max sideways, Math Blaster's name box, held-out writers' real strokes): "Br", pause, "i", pause, "an" typed Brian with no Enter for writer 57 (writers 53 and 60 still lose a letter to the half-trained model); a 1 written 11 s later went in as a number with Enter; a dot-first i typed i; a big < left "Br" from "Bri"; a round c and a small < were not taken as deletes.
+
+**Ratings:** Ease 9. Not yet played by a person.
+
+## Build 36: Lowercase a written with a finger (this commit)
+
+**From the person playing:** "the system has a hard time with lowercase a".
+
+**Cause:** the letters model reads held-out pen writers' lowercase a 20 of 20 times, but a finger often writes a as a circle and then a separate downstroke beside it. When the two don't overlap, the strokes were split into two characters: "ol" (or "01" as a number), even with a 2 px gap.
+
+**Change:** when spelling a word, a lone downstroke just right of a round shape joins it if it is about as tall as the shape (a) or nearly touches it (d, g, q); a taller l after an o stays apart. Deciding word or number still uses the plain split, so a written 01 is not swallowed into an a. PLAYER_VERSION 31.
+
+**Checks:** a circle plus a stem 2, 6 and 10 px to its right now reads "a" (still "01" as a number); 300 random 3-6 letter words from held-out writers read the same with and without the join (194 exactly right, 281 with the right letter count), so nothing else regressed.
 
 **Ratings:** Ease 9. Not yet played by a person.

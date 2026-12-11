@@ -23,8 +23,8 @@
 <div id="dos"></div>
 <div id="status">Loading the game…</div>
 <canvas id="ink"></canvas>
-<script src="audio-unlock.js?v=30"></script>
-<script src="digits.js?v=30"></script>
+<script src="audio-unlock.js?v=31"></script>
+<script src="digits.js?v=31"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/js-dos.js"></script>
 <script>
 const EMULATORS = 'https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/emulators/';
@@ -65,8 +65,8 @@ async function start() {
       if (event !== 'ci-ready') return;
       clearTimeout(timer);
       window.ci = ci;
-      Digits.load('digits-model.json?v=30').catch(() => {});
-      Digits.loadLetters('letters-model.json?v=30').catch(() => {});
+      Digits.load('digits-model.json?v=31').catch(() => {});
+      Digits.loadLetters('letters-model.json?v=31').catch(() => {});
       showInkTip();
       document.getElementById('status').remove();
       report('ready');
@@ -294,7 +294,8 @@ function readWord(all) {
   const margin = chars.reduce((sum, c) => sum + Math.log(c.letterP + 1e-6) - Math.log(c.digitP + 1e-6), 0) / chars.length;
   const continuing = Date.now() - lastWordAt < LETTER_MODE_MS;
   if (!continuing && margin <= WORD_MARGIN) return '';
-  let word = chars.map((c) => c.letter).join('');
+  // Deciding word or number uses the plain split, so a written 01 is not swallowed into an a; spelling the word joins stems to their letters.
+  let word = Digits.readLetters(all) || chars.map((c) => c.letter).join('');
   if (!continuing) word = word[0].toUpperCase() + word.slice(1);
   return word;
 }
