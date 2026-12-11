@@ -48,7 +48,8 @@ It also notes the feelings that matter here:
 | 12. Full speed after coming back; new tap-to-play screen | `fdc8088` | 9 | 9 | 9 | 9 |
 | 13. Controller re-fits after rotating while away | `cf32fb5` | 9 | 9 | 9 | 9 |
 | 14. Screen-size button hidden on console games | `b96d3fd` | 9 | 9 | 9 | 9 |
-| 15. Resume, in-game saves, MENU button | this commit | 10 | 9 | 9 | 9 |
+| 15. Resume, in-game saves, MENU button | `b8d95b8` | 10 | 9 | 9 | 9 |
+| 16. DOS taps land where the finger is; Oregon Trail in tap mode | this commit | 10 | 9 | 9 | 9 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -443,7 +444,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** unchanged at 9 / 9 / 9 / 9.
 
-## Build 15: Resume, in-game saves, MENU button (this commit)
+## Build 15: Resume, in-game saves, MENU button (`b8d95b8`)
 
 **From the person playing**
 - "build the resume and in-game saves"
@@ -465,3 +466,27 @@ Street Fighter II was also played from the title through mode select and Player 
 - First found: the MENU tap opened the list and Safari's follow-up click closed it again on the backdrop. Fixed by opening on the click itself.
 
 **Ratings:** Come back 10 (games now pick up where you left off), Fun 9, Ease 9, Fit 9. Not yet played by a person.
+
+## Build 16: DOS taps land where the finger is; Oregon Trail in tap mode (this commit)
+
+**From the person playing**
+- "every time I try to hit travel the trail on my iphone, it just presses in the very middle of the screen instead of the button that I'm trying to press"
+- "it's almost like the clicks are way far off. if I click to the right, it clicks to the left of it"
+
+**Cause, measured in Oregon Trail Deluxe**
+- Oregon Trail opened in archive.org's player, whose DOS emulator doesn't move its cursor to a tap, so taps click wherever the cursor sits (the middle at start). Retro Shelf can't change that player.
+- In Retro Shelf's tap mode, the cursor was sent "go to this spot" moves. Oregon Trail scales those by its own mouse range: asking for 90% across landed near 57%. A relative move of 100, read off the DOS screen, moves its cursor exactly 100 pixels.
+
+**Changes**
+- Tap mode pushes the cursor into the top-left corner, then moves it by the tapped distance in DOS screen pixels, and presses a moment later so the game sees the cursor arrive. Drags move it by the finger's distance.
+- Oregon Trail now starts in Retro Shelf's tap mode (🎮 still switches).
+- The Resume screen shows the saved picture behind it: the game runs a quarter second before pausing.
+
+**Checks** (WebKit, iPhone 14 Pro Max)
+- Before: tapping at 89% across and 94% down left the cursor in the middle.
+- After: the same tap put the cursor at 89% / 94%. Tapping "Travel the Trail" opened "Welcome to The Oregon Trail" upright and sideways; a second tap landed in the middle as aimed.
+- Oregon Trail and Carmen open in Retro Shelf's DOS player; Super Mario World in the controller player.
+
+**Not covered:** games that read the mouse through the emulator's absolute position rather than movement could now land off; Carmen (keyboard) is unaffected. Report any DOS game whose taps miss.
+
+**Ratings:** unchanged. Not yet played by a person.

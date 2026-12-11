@@ -453,9 +453,9 @@ async function fetchMeta(id) {
 }
 
 /** Games that start in touch mode until the player changes it; other DOS games can turn it on with 🎮. */
-const TOUCH_FIRST_RE = /carmen[\W_]*sandiego/i;
+const TOUCH_FIRST_RE = /carmen[\W_]*sandiego|oregon[\W_]*trail/i;
 /** Point-and-click games among them, which start in tap mode: the whole picture, no d-pad. */
-const TAP_FIRST_RE = /deluxe|[\W_]cd([\W_]|$)|in[\W_]+space/i;
+const TAP_FIRST_RE = /deluxe|oregon[\W_]*trail|[\W_]cd([\W_]|$)|in[\W_]+space/i;
 /** Touch control styles, in the order 🎮 cycles through them; '' is archive.org's own player. */
 const TOUCH_MODES = ['pad', 'tap', ''];
 /** js-dos key codes, which follow GLFW: letters and digits are their ASCII codes. */

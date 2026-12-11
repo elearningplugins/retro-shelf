@@ -79,6 +79,17 @@ function gamePoint(e) {
   return [clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)];
 }
 
+/** Many DOS games scale "go to this spot" moves by their own mouse range, so the cursor lands short; instead the cursor is pushed into the top-left corner and moved by the tapped distance in screen pixels, which every game reads one to one. */
+let lastPixel = null;
+function moveTo(ci, at, fromCorner) {
+  const x = Math.round(at[0] * (ci.width() - 1));
+  const y = Math.round(at[1] * (ci.height() - 1));
+  // The emulator merges moves sent in the same instant, so the move out of the corner follows a moment later.
+  if (fromCorner || !lastPixel) { ci.sendMouseRelativeMotion(-4000, -4000); setTimeout(() => ci.sendMouseRelativeMotion(x, y), 40); }
+  else if (x !== lastPixel[0] || y !== lastPixel[1]) ci.sendMouseRelativeMotion(x - lastPixel[0], y - lastPixel[1]);
+  lastPixel = [x, y];
+}
+
 /** Retro Shelf sends taps and clicks on the picture to the game itself, holding each press long enough to register. */
 function onPointer(e) {
   e.stopImmediatePropagation();
@@ -90,14 +101,17 @@ function onPointer(e) {
     if (pressedButton >= 0) return;
     pressedButton = e.button === 2 ? 1 : 0;
     pressedAt = Date.now();
-    ci.sendMouseMotion(at[0], at[1]);
-    ci.sendMouseButton(pressedButton, true);
+    moveTo(ci, at, true);
+    // The press waits a moment so the game sees the cursor arrive before the button goes down.
+    const button = pressedButton;
+    setTimeout(() => ci.sendMouseButton(button, true), 100);
+    pressedAt += 100;
   } else if (e.type === 'pointermove') {
-    ci.sendMouseMotion(at[0], at[1]);
+    if (pressedButton >= 0 || e.pointerType === 'mouse') moveTo(ci, at, false);
   } else if (pressedButton >= 0) {
     const button = pressedButton;
     pressedButton = -1;
-    ci.sendMouseMotion(at[0], at[1]);
+    moveTo(ci, at, false);
     setTimeout(() => ci.sendMouseButton(button, false), Math.max(0, MIN_CLICK_MS - (Date.now() - pressedAt)));
   }
 }
