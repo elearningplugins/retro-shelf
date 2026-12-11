@@ -117,7 +117,7 @@
   #player.dospad #btns [data-key="Y"] { background: #1f9a4c; } #player.dospad #btns [data-key="N"] { background: #2457c5; }
   #player.dospad #btns [data-key="Space"], #player.dospad #btns [data-key="Esc"] { background: #5d596d; color: #e4e0f5; }
   /* Shift on the pad is held like the arrows (Prince of Persia grabs ledges with it), unlike the keyboard's one-shot Shift. */
-  #player.dospad #btns [data-key="HoldShift"] { grid-column: span 2; height: 52px; align-self: center; border-radius: 22px; background: #5d596d; color: #e4e0f5; }
+  #player.dospad #btns [data-key="HoldShift"] { grid-column: span 2; height: 60px; align-self: center; border-radius: 22px; background: #5d596d; color: #e4e0f5; }
   #btns [data-key="HoldShift"] { grid-column: span 2; }
   #player.dospad #btns button.down { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.3), inset 0 2px 4px rgba(0,0,0,.3); }
   #player.dospad #btns .kbToggle { display: none; }
@@ -574,7 +574,7 @@ let touch = { on: false, console: false, mode: '', meta: null, kbOpen: false, sh
 function isDos(meta) { return /^dosbox/.test((meta && meta.emulator) || ''); }
 
 /** Bumped with each player change, so a phone that cached the old console.html or touch.html loads the new one. */
-const PLAYER_VERSION = '38';
+const PLAYER_VERSION = '39';
 
 /** Consoles console.html runs with Retro Shelf's own controller: archive.org's emulator names, several per console, and the controller each gets. */
 const CONSOLE_SYSTEMS = { snes: 'snes', nes: 'nes', genesis: 'genesis', megadriv: 'genesis', megadrij: 'genesis', sms: 'sms', smsj: 'sms', sg1000: 'sg1000', gamegear: 'gamegear', gba: 'gba', gameboy: 'gb', gbcolor: 'gb', tg16: 'pce', ngpc: 'ngp', lynx: 'lynx', a2600: 'a2600', a7800: 'a7800', psx: 'psx' };
@@ -684,7 +684,8 @@ function layoutTouch() {
   if (!padLook) closeConsoleMenu(false);
   if (touch.kbOpen) {
     const K = Math.round(Math.min(340, Math.max(230, H * 0.4)));
-    const top = W >= H ? 0 : 60;
+    // Sideways the game starts below the status bar (iPad home-screen app); upright it leaves room for the bar's ☰.
+    const top = W >= H ? safeInsets().top : 60;
     frame.style.cssText = `inset:auto;left:0;top:${top}px;width:${W}px;height:${H - K - top}px;`;
     $('kb').style.height = `${K}px`;
     $('kb').classList.add('show');

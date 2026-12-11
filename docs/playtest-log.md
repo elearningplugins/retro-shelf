@@ -879,7 +879,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** Ease 9. Not yet played by a person.
 
-## Build 44: Bigger games sideways, Math Blaster taps, numbers after a name (this commit)
+## Build 44: Bigger games sideways, Math Blaster taps, numbers after a name (`0566810`)
 
 **From the person playing:** "do a thorough review of responsiveness in multiple browsers and sizes for both the web version of the games and the offline or app versions ... keep the game screen as large as possible while keeping the buttons usable"; New Math Blaster Plus "defaults to gamepad. it shouldn't ... when I switched it to touch, touch didn't work at all"; Oregon Trail Deluxe: after writing a name and pressing OK, "anytime I write numbers, it tries to do letters instead".
 
@@ -908,3 +908,23 @@ Street Fighter II was also played from the title through mode select and Player 
 - A 7 written straight after a word: "t" on the same screen, 7 on a new screen.
 
 **Ratings:** Fit 8, Ease 8. Not yet played by a person.
+
+## Build 45: Responsive audit follow-ups (this commit)
+
+**Full audit of build 44:** 12 game types × 32 sizes × WebKit and Chrome (768 cells). The before and after grid is in `~/Documents/retro-shelf-study/responsive/`.
+- Median game size went from 83-98% to 98-100% of the biggest that fits. Phones and iPads sideways went from 48-83% to 53-100%, and the smallest from 22-36% to 30-43% (iPad Split View).
+- Small-control warnings went from every cell to none.
+- Three things remained:
+  - With the DOS keyboard open sideways in the iPad home-screen app, the game started under the status bar. The baseline audit had no check for this.
+  - Shift was 39-43 px on sideways iPhones.
+  - A bug in the audit itself made the open menu look clipped in the baseline. Its fake safe-area CSS overrode the menu's centring. The baseline was rerun with the fix.
+
+**Change:**
+- With the keyboard open sideways, the game starts below the safe-area top.
+- Shift is 60 px before scaling, so it is 45 px or more on every phone. PLAYER_VERSION 39.
+
+**Checks:** DOS gamepad and keyboard in WebKit and Chrome at all 32 sizes. Across all 768 cells, nothing is off screen, under a system bar, over the game or overlapping, and no control is under 44 px. Sideways game sizes are unchanged. Still a trade-off:
+- Split View keeps the smallest games (30-43%), since the controller needs its own strip in a nearly square window.
+- Keyboard keys on the smallest upright phones are 28-29 points wide, as before.
+
+**Ratings:** Fit 9, Ease 8. Not yet played by a person.
