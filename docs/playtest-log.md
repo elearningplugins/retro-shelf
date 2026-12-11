@@ -47,7 +47,8 @@ It also notes the feelings that matter here:
 | 11. Button playtest; 6-button Genesis; more consoles; safe areas; console-style pads | `9b624a4` | 9 | 9 | 9 | 9 |
 | 12. Full speed after coming back; new tap-to-play screen | `fdc8088` | 9 | 9 | 9 | 9 |
 | 13. Controller re-fits after rotating while away | `cf32fb5` | 9 | 9 | 9 | 9 |
-| 14. Screen-size button hidden on console games | this commit | 9 | 9 | 9 | 9 |
+| 14. Screen-size button hidden on console games | `b96d3fd` | 9 | 9 | 9 | 9 |
+| 15. Resume, in-game saves, MENU button | this commit | 10 | 9 | 9 | 9 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -432,7 +433,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** unchanged at 9 / 9 / 9 / 9.
 
-## Build 14: Screen-size button hidden on console games (this commit)
+## Build 14: Screen-size button hidden on console games (`b96d3fd`)
 
 **From the person playing:** "does the full screen arrow button really do anything on an iphone. is it needed there?"
 
@@ -441,3 +442,26 @@ Street Fighter II was also played from the title through mode select and Player 
 **Checks** (WebKit, iPhone 14 Pro Max): Super Mario World with the controller hides ⤢; the same game on archive.org's player shows it; Carmen Sandiego (DOS) shows it.
 
 **Ratings:** unchanged at 9 / 9 / 9 / 9.
+
+## Build 15: Resume, in-game saves, MENU button (this commit)
+
+**From the person playing**
+- "build the resume and in-game saves"
+- "I don't like the buttons above the game now. can you add a 'menu' button that just appears next to start … in portrait, the game should be pushed more up to the top … when in landscape, the l and r buttons should be pushed up along with the control pad and buttons"
+- "remove 'sound starts with your first tap'"
+
+**Changes**
+- **Resume.** Console games save a snapshot to this browser (IndexedDB, `saves.js`) on leaving the tab, on MENU, on closing or switching games, and every 30 seconds. Reopening the game shows its saved picture, paused, with **Resume** and **Start over**.
+- **In-game saves.** The game's own battery save (what Zelda or Super Mario World write when you save inside the game) is stored with the snapshot and put back before play, so it survives closing the app even after Start over. Each game's file is now named after its archive.org item, so two Game Gear games no longer share one save.
+- **MENU.** Retro Shelf's buttons no longer sit over the game with the controller. MENU, drawn like START, opens them as a list over the paused game: Back to game, Use archive.org's player, Favorite, Start over, Open on archive.org, Back to the shelf. Tapping outside the list also goes back to the game.
+- **Layout.** Upright, the game starts right under the status bar. Sideways, L and R sit at the top edge, with the d-pad and buttons just under them.
+- The start screen is just the play button and "Tap to play".
+
+**Checks** (WebKit, iPhone 14 Pro Max, Super Mario World)
+- MENU opens the list; the game is paused (0 frames in a second); Back to game resumes (59 frames/s).
+- Closing from the menu saved an 823 KB snapshot and the 2 KB battery save; a marker written into the battery save came back after reopening.
+- Reopening showed Resume and Start over over the saved picture; Resume ran at 59 frames/s; Start over restarted from power-on and dropped the snapshot.
+- Sideways: L and R at 10–50 px from the top, d-pad and buttons from 66 px.
+- First found: the MENU tap opened the list and Safari's follow-up click closed it again on the backdrop. Fixed by opening on the click itself.
+
+**Ratings:** Come back 10 (games now pick up where you left off), Fun 9, Ease 9, Fit 9. Not yet played by a person.

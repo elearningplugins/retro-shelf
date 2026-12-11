@@ -18,7 +18,8 @@
   #hint .play { width: 84px; height: 84px; border-radius: 50%; background: linear-gradient(#9479ff, #6a48f0); box-shadow: 0 0 0 6px rgba(124,92,255,.28), 0 10px 24px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.35); display: grid; place-items: center; margin-bottom: 4px; }
   #hint .play::after { content: ""; margin-left: 7px; border-style: solid; border-width: 17px 0 17px 28px; border-color: transparent transparent transparent #fff; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
   #hint b { font-size: 22px; font-weight: 700; letter-spacing: .01em; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
-  #hint span { font-size: 14px; color: #c9c4e0; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+  #hint.choose { pointer-events: auto; }
+  #startOver { margin-top: 8px; padding: 10px 20px; border: 1px solid rgba(255,255,255,.35); border-radius: 22px; background: rgba(20,18,30,.7); color: #e4e0f5; font: 600 15px -apple-system, sans-serif; }
   @keyframes hint-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
   #status { position: absolute; inset: 0; display: grid; place-items: center; color: #a19cb8; font-size: 16px; text-align: center; padding: 20px; pointer-events: none; }
   /* EmulatorJS's own menu bar and touch pad are replaced by Retro Shelf's controller. */
@@ -89,10 +90,11 @@
 </style>
 </head>
 <body>
-<div id="screen"><div id="game"></div><div id="hint" hidden><div class="play"></div><b>Tap to play</b><span>Sound starts with your first tap</span></div></div>
+<div id="screen"><div id="game"></div><div id="hint" hidden><div class="play"></div><b>Tap to play</b><button id="startOver" type="button" hidden>Start over</button></div></div>
 <div id="status">Loading the game…</div>
 <div id="pad" hidden></div>
 <script src="audio-unlock.js"></script>
+<script src="saves.js"></script>
 <script>
 const params = new URLSearchParams(location.hash.slice(1));
 const DATA = 'https://cdn.emulatorjs.org/stable/data/';
@@ -266,6 +268,14 @@ function buildPad() {
     const p = el('div', 'pill', `<i></i>${label}`);
     small.appendChild(bindButton(p, index));
   }
+  // MENU opens Retro Shelf's own buttons (favorite, archive.org, back to the shelf) over the game, which pauses meanwhile.
+  const menu = el('div', 'pill menu', '<i></i>MENU');
+  menu.addEventListener('pointerdown', (e) => { e.preventDefault(); menu.classList.add('down'); });
+  menu.addEventListener('pointerup', () => menu.classList.remove('down'));
+  // Opening on click, not on lifting the finger, keeps Safari's follow-up click from landing on the menu's backdrop and closing it.
+  menu.addEventListener('click', () => { if (window.parent !== window && typeof window.parent.openConsoleMenu === 'function') window.parent.openConsoleMenu(); });
+  menu.addEventListener('pointercancel', () => menu.classList.remove('down'));
+  small.appendChild(menu);
   pad.appendChild(small);
   for (const [label, index] of Object.entries(system.shoulders || {})) {
     const s = el('div', 'shoulder', label);
@@ -316,10 +326,11 @@ function layout() {
     screen.cssText = `top:${iT}px;bottom:${iB + 46}px;height:auto;left:${iL + side}px;right:${iR + side}px;`;
     // L and R sit below Retro Shelf's button bar, and the d-pad and buttons fit the space under them.
     const shoulderTop = Math.max(iT + 10, bar + 6);
-    const top = system.shoulders ? shoulderTop + 50 : Math.max(iT, bar);
+    const top = system.shoulders ? shoulderTop + 56 : Math.max(iT + 16, bar);
     const scale = Math.max(0.55, Math.min(1.2, (H - iB - top - 16) / 210, (side - 8) / 200));
-    dpad.style.cssText = `left:${iL + (side - 180 * scale) / 2}px;bottom:${iB + 16}px;transform:scale(${scale});transform-origin:0 100%;`;
-    face.style.cssText = `right:${iR + (side - 200 * scale) / 2}px;bottom:${iB + 12}px;transform:scale(${scale});transform-origin:100% 100%;`;
+    // The d-pad and buttons sit high, just under L and R, where thumbs rest holding a phone sideways.
+    dpad.style.cssText = `left:${iL + (side - 180 * scale) / 2}px;top:${top + 10}px;transform:scale(${scale});transform-origin:0 0;`;
+    face.style.cssText = `right:${iR + (side - 200 * scale) / 2}px;top:${top}px;transform:scale(${scale});transform-origin:100% 0;`;
     small.style.cssText = `left:50%;transform:translateX(-50%);bottom:${iB + 6}px;`;
     shoulders.forEach((s) => { s.style.cssText = `top:${shoulderTop}px;${s.id === 'shL' ? `left:${iL + 14}px` : `right:${iR + 14}px`};`; });
   }
@@ -327,18 +338,94 @@ function layout() {
 
 /** On iPhone the emulator waits for sound, which Safari starts only after a tap, so a hint shows until it is running; it runs again after the player comes back from another app or tab, when the sound is suspended again. */
 let soundTimer = 0;
+let choosing = false;
 function waitForSound(resuming = false) {
   const hint = document.getElementById('hint');
+  if (choosing) return;
   hint.querySelector('b').textContent = resuming ? 'Tap to resume' : 'Tap to play';
   clearTimeout(soundTimer);
   const check = () => {
+    if (choosing) return;
     const silent = [...(window.audioContexts || [])].some((c) => c.state !== 'running');
     hint.hidden = !silent;
     if (silent) soundTimer = setTimeout(check, 300);
   };
   soundTimer = setTimeout(check, 500);
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && window.EJS_emulator && window.EJS_emulator.started) waitForSound(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); else if (window.EJS_emulator && window.EJS_emulator.started) waitForSound(true); });
+window.addEventListener('pagehide', () => saveNow());
+
+/** Saved games live in Retro Shelf's own window when there is one, so a save still finishes after this frame is removed. */
+const saves = () => (window.parent !== window && window.parent.RetroSaves) || window.RetroSaves;
+const gameId = params.get('id');
+let savedRecord = null;
+
+/** Writes the resume snapshot and the game's own save file; called on leaving, on MENU, on closing and every 30 seconds. */
+window.saveNow = () => {
+  const emu = window.EJS_emulator;
+  if (!emu || !emu.started || choosing || !emu.gameManager) return null;
+  try {
+    const record = { id: gameId, system: params.get('system'), core: system.core, at: Date.now() };
+    if (emu.gameManager.supportsStates()) record.state = emu.gameManager.getState().slice();
+    const sram = emu.gameManager.getSaveFile();
+    if (sram && sram.length) record.sram = sram.slice();
+    else if (savedRecord && savedRecord.sram) record.sram = savedRecord.sram;
+    savedRecord = record;
+    return saves().put(record).catch(() => {});
+  } catch { return null; }
+};
+setInterval(() => { if (!document.hidden) window.saveNow(); }, 30000);
+
+/** Puts the game's own save file (a cartridge's battery save) back before play, so saving inside the game survives closing it. */
+function restoreSram(sram) {
+  const gm = window.EJS_emulator.gameManager;
+  const path = gm.getSaveFilePath();
+  if (!path) return;
+  let dir = '';
+  for (const part of path.split('/').slice(0, -1)) { if (!part) continue; dir += `/${part}`; if (!gm.FS.analyzePath(dir).exists) gm.FS.mkdir(dir); }
+  if (gm.FS.analyzePath(path).exists) gm.FS.unlink(path);
+  if (sram) gm.FS.writeFile(path, sram);
+  gm.loadSaveFiles();
+}
+
+/** With a snapshot saved, the game opens paused on it and offers Resume or Start over; either tap also starts the sound. */
+function offerResume(record) {
+  const emu = window.EJS_emulator;
+  try { emu.gameManager.loadState(record.state); } catch { return false; }
+  choosing = true;
+  // A moment of play draws the saved picture behind the Resume screen before pausing.
+  setTimeout(() => { if (choosing && emu.pause) emu.pause(); }, 250);
+  const hint = document.getElementById('hint');
+  const again = document.getElementById('startOver');
+  hint.querySelector('b').textContent = 'Resume';
+  hint.classList.add('choose');
+  again.hidden = false;
+  hint.hidden = false;
+  const done = (fresh) => {
+    if (!choosing) return;
+    choosing = false;
+    hint.classList.remove('choose');
+    again.hidden = true;
+    hint.hidden = true;
+    if (fresh) window.startOver(); else if (emu.play) emu.play();
+    waitForSound(true);
+  };
+  again.addEventListener('click', (e) => { e.stopPropagation(); done(true); });
+  hint.addEventListener('click', () => done(false));
+  return true;
+}
+
+/** Restarts the game from power-on and drops its snapshot; the game's own save file stays. */
+window.startOver = () => {
+  const emu = window.EJS_emulator;
+  emu.gameManager.restart();
+  if (emu.play) emu.play();
+  if (savedRecord) { delete savedRecord.state; saves().put(savedRecord).catch(() => {}); }
+};
+
+/** Retro Shelf's menu pauses the game while it is open. */
+window.menuOpened = () => { window.saveNow(); if (window.EJS_emulator && window.EJS_emulator.pause && !choosing) window.EJS_emulator.pause(); };
+window.menuClosed = () => { if (window.EJS_emulator && window.EJS_emulator.play && !choosing) window.EJS_emulator.play(); };
 window.addEventListener('pageshow', () => { if (window.EJS_emulator && window.EJS_emulator.started) waitForSound(true); });
 
 async function start() {
@@ -352,7 +439,8 @@ async function start() {
   if (system.romName && !/\.zip$/i.test(rom)) {
     const res = await fetch(rom);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    rom = new File([await res.arrayBuffer()], system.romName);
+    // Each game gets its own name, because the emulator names the game's save file after it.
+    rom = new File([await res.arrayBuffer()], `${id.replace(/[^\w.-]/g, '_')}${system.romName.slice(4)}`);
   }
   const timer = setTimeout(() => fail('timed out'), 60000);
   window.EJS_player = '#game';
@@ -364,12 +452,15 @@ async function start() {
   window.EJS_color = '#7c5cff';
   window.EJS_backgroundColor = '#000';
   window.EJS_askBeforeExit = false;
-  window.EJS_onGameStart = () => {
+  const saved = saves().get(gameId).catch(() => null);
+  window.EJS_onGameStart = async () => {
     clearTimeout(timer);
     const status = document.getElementById('status');
     if (status) status.remove();
     report('ready');
-    waitForSound();
+    savedRecord = await saved;
+    try { restoreSram(savedRecord && savedRecord.sram); } catch {}
+    if (!(savedRecord && savedRecord.state && offerResume(savedRecord))) waitForSound();
   };
   const script = document.createElement('script');
   script.src = `${DATA}loader.js`;

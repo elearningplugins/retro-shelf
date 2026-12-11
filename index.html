@@ -81,6 +81,17 @@
   #playerBar #pStar[aria-pressed="true"] { color: var(--accent); }
   #playerBar [hidden] { display: none; }
   #playerBar #pTouch[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  /* With the console controller, the bar hides and its buttons open from MENU as a list over the paused game. */
+  #player.console #playerBar, #playerBar .menu-only, #menuShade { display: none; }
+  #player.console.menu #menuShade { display: block; position: absolute; inset: 0; z-index: 2; background: rgba(8,7,16,.72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  #player.console.menu #playerBar { display: flex; flex-direction: column; gap: 10px; position: absolute; z-index: 3; left: 50%; top: 50%; right: auto; transform: translate(-50%, -50%); width: min(300px, 80vw); opacity: 1; }
+  #player.console.menu #playerBar .menu-only { display: flex; }
+  #player.console.menu #playerBar > * { width: 100%; height: 50px; border-radius: 25px; display: flex; align-items: center; gap: 14px; padding: 0 20px; box-sizing: border-box; font: 600 16px -apple-system, BlinkMacSystemFont, sans-serif; background: #8d89a0; color: #fff; box-shadow: 0 3px 0 rgba(0,0,0,.3), inset 0 2px 0 rgba(255,255,255,.3); }
+  #player.console.menu #playerBar > [hidden] { display: none; }
+  #player.console.menu #playerBar > *::after { content: attr(data-label); }
+  #player.console.menu #playerBar #pResume { background: var(--accent); color: var(--accent-ink); }
+  #player.console.menu #playerBar #pStar[aria-pressed="true"]::after { content: "Remove favorite"; }
+  #player.console.menu #playerBar #pTouch { background: #8d89a0; color: #fff; }
   .pad { position: absolute; display: none; z-index: 1; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #player.touch .pad.show { display: grid; }
   .pad button { border: 1px solid rgba(255,255,255,.18); background: rgba(40,37,62,.92); color: #fff; border-radius: 14px; font-size: 20px; font-weight: 600; padding: 0; touch-action: none; -webkit-tap-highlight-color: transparent; }
@@ -129,13 +140,16 @@
 </main>
 
 <div id="player" aria-hidden="true">
+  <div id="menuShade"></div>
   <div id="playerBar">
+    <button id="pResume" class="menu-only" title="Back to game" data-label="Back to game">▶</button>
     <button id="pKb" title="Keyboard" hidden>⌨︎</button>
-    <button id="pTouch" aria-pressed="false" title="Touch controls" hidden>🎮</button>
+    <button id="pTouch" aria-pressed="false" title="Touch controls" data-label="Use archive.org's player" hidden>🎮</button>
     <button id="pSize" title="Change screen size">⤢</button>
-    <button id="pStar" aria-pressed="false" title="Favorite">☆</button>
-    <a id="pInfo" href="#" target="_blank" rel="noopener" title="Open on archive.org">ⓘ</a>
-    <button id="pClose" title="Back to shelf">✕</button>
+    <button id="pStar" aria-pressed="false" title="Favorite" data-label="Favorite">☆</button>
+    <button id="pRestart" class="menu-only" title="Start over" data-label="Start over">↺</button>
+    <a id="pInfo" href="#" target="_blank" rel="noopener" title="Open on archive.org" data-label="Open on archive.org">ⓘ</a>
+    <button id="pClose" title="Back to shelf" data-label="Back to the shelf">✕</button>
   </div>
   <div class="pad" id="dpad" aria-label="Arrow keys">
     <button data-key="Up" aria-label="Up">▲</button>
@@ -156,6 +170,7 @@
 <div class="toast" id="toast"></div>
 
 <script src="filter.js"></script>
+<script src="saves.js"></script>
 <script>
 const PLATFORMS = [
   { id: 'all', label: 'Everything playable', q: 'collection:emulation AND -collection:emularity' },
@@ -636,6 +651,8 @@ async function startGame(d, meta, mode) {
   // The controller already sizes the picture to fit, so the screen-size button has nothing to do there.
   $('pSize').hidden = Boolean(mode && system);
   showTouchMode(mode);
+  $('player').classList.toggle('console', Boolean(mode && system));
+  closeConsoleMenu(false);
   if (mode && system) {
     touch.console = true;
     mountFrame(`console.html#${new URLSearchParams({ id: d.identifier, system, ext: meta.emulator_ext || '' })}`);
@@ -681,6 +698,7 @@ function setTouchMode(mode) {
 function cycleTouch() {
   if (!current || !touch.meta) return;
   if (consoleSystem(touch.meta)) {
+    saveConsole();
     const next = touch.console ? '' : 'pad';
     localStorage.setItem(`touch:${current.identifier}`, next || '0');
     toast(next ? 'Controller on: the game restarts in Retro Shelf\'s player' : 'Controller off: using archive.org\'s player');
@@ -738,7 +756,34 @@ function sendInsets() {
   const frame = $('frame');
   const w = touch.console && frame && frame.contentWindow;
   if (!w || typeof w.setInsets !== 'function') return;
-  w.setInsets({ ...safeInsets(), bar: Math.ceil($('playerBar').getBoundingClientRect().bottom) + 6 });
+  w.setInsets({ ...safeInsets(), bar: 0 });
+}
+
+/** console.html's frame window, while the controller player runs. */
+function consoleWindow() {
+  const frame = $('frame');
+  try { return touch.console && frame && frame.contentWindow && frame.contentWindow.saveNow ? frame.contentWindow : null; } catch { return null; }
+}
+
+/** Saves the running console game (resume snapshot and its own save file) before its frame goes away. */
+function saveConsole() {
+  const w = consoleWindow();
+  if (w) try { w.saveNow(); } catch {}
+}
+
+/** MENU in console.html opens Retro Shelf's buttons over the game and pauses it. */
+let menuOpenedAt = 0;
+window.openConsoleMenu = () => {
+  menuOpenedAt = Date.now();
+  $('player').classList.add('menu');
+  const w = consoleWindow();
+  if (w) try { w.menuOpened(); } catch {}
+};
+function closeConsoleMenu(resume = true) {
+  if (!$('player').classList.contains('menu')) return;
+  $('player').classList.remove('menu');
+  const w = consoleWindow();
+  if (resume && w) try { w.menuClosed(); } catch {}
 }
 
 function forget(id) {
@@ -747,6 +792,7 @@ function forget(id) {
 }
 
 async function play(d, fromHash = false) {
+  saveConsole();
   current = d;
   screenOptions = [];
   const old = $('frame');
@@ -784,6 +830,9 @@ async function play(d, fromHash = false) {
 
 function closePlayer(fromHash = false) {
   if (!current) return;
+  saveConsole();
+  closeConsoleMenu(false);
+  $('player').classList.remove('console');
   current = null;
   screenOptions = [];
   touch.on = false;
@@ -1053,6 +1102,9 @@ $('q').addEventListener('paste', () => setTimeout(() => {
 $('sort').value = state.sort;
 $('sort').addEventListener('change', () => { state.sort = $('sort').value; localStorage.setItem('sort', state.sort); search(); });
 $('more').addEventListener('click', () => { state.page += 1; search(true); });
+$('menuShade').addEventListener('click', () => { if (Date.now() - menuOpenedAt > 400) closeConsoleMenu(); });
+$('pResume').addEventListener('click', () => closeConsoleMenu());
+$('pRestart').addEventListener('click', () => { const w = consoleWindow(); closeConsoleMenu(false); if (w) try { w.startOver(); } catch {} });
 $('pClose').addEventListener('click', () => history.length > 1 && history.state && history.state.play ? history.back() : closePlayer());
 $('pStar').addEventListener('click', () => { if (current) toggleFavorite(current); });
 $('pSize').addEventListener('click', cycleScreen);
