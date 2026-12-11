@@ -480,7 +480,7 @@ function cycleScreen() {
     const next = localStorage.getItem(`aspect:${current.identifier}`) === 'Fit' ? '4/3' : 'Fit';
     localStorage.setItem(`aspect:${current.identifier}`, next);
     if (w && w.dosProps) w.dosProps.setRenderAspect(next);
-    toast(next === 'Fit' ? 'Screen: stretched to fill' : 'Screen: 4:3, like the original monitor');
+    toast(next === 'Fit' ? 'Filling the screen' : 'Original shape, like the old monitor');
     return;
   }
   if (!current || !screenOptions.length) { toast('This emulator only has one size'); return; }
@@ -884,8 +884,15 @@ function saveConsole() {
 
 /** MENU in console.html opens Retro Shelf's buttons over the game and pauses it. */
 let menuOpenedAt = 0;
+/** In Retro Shelf's DOS player the size item names what it will do: fill the screen, or go back to the game's own shape. */
+function updateSizeLabel() {
+  const fill = touch.on && current && localStorage.getItem(`aspect:${current.identifier}`) === 'Fit';
+  $('pSize').dataset.label = !touch.on ? 'Screen size' : fill ? 'Keep the original shape' : 'Fill the screen';
+}
+
 window.openConsoleMenu = () => {
   menuOpenedAt = Date.now();
+  updateSizeLabel();
   $('player').classList.add('menu');
   const w = consoleWindow();
   if (w) try { w.menuOpened(); } catch {}

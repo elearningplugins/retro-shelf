@@ -59,7 +59,8 @@ It also notes the feelings that matter here:
 | 23. Typing in the write box stays in the box | `3eef3a9` | 10 | 10 | 10 | 9 |
 | 24. One ☰ menu instead of a row of buttons | `c450760` | 10 | 10 | 10 | 10 |
 | 25. Draw a big X to clear a text box | `a515f51` | 10 | 10 | 9 | 10 |
-| 26. No "Open on archive.org", Start over for DOS | this commit | 10 | 10 | 10 | 10 |
+| 26. No "Open on archive.org", Start over for DOS | `8f6131c` | 10 | 10 | 10 | 10 |
+| 27. The screen size item says what it does | this commit | 10 | 10 | 10 | 10 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -631,7 +632,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** Ease 9 (the X needs to be big; a small one is read as writing). Not yet played by a person.
 
-## Build 26: No "Open on archive.org", Start over for DOS (this commit)
+## Build 26: No "Open on archive.org", Start over for DOS (`8f6131c`)
 
 **From the person playing:** "get rid of the open on archive.org", then "add start over for dos games".
 
@@ -640,3 +641,13 @@ Street Fighter II was also played from the title through mode select and Player 
 **Checks** (WebKit, iPhone 14 Pro Max, Oregon Trail and Super Mario World): neither menu lists it; Oregon Trail lists Start over, and confirming it reloads the game in the same control style; cancelling leaves it running; no page errors.
 
 **Ratings:** unchanged. Not yet played by a person.
+
+## Build 27: The screen size item says what it does (this commit)
+
+**From the person playing:** asked for clearer words than "Screen size", which in DOS games only switches between stretched and the original shape.
+
+**Change:** in Retro Shelf's DOS player the item reads "Fill the screen" while the game is in its original shape, and "Keep the original shape" while it is stretched. The note after tapping reads "Filling the screen" or "Original shape, like the old monitor". archive.org's own player keeps "Screen size", since there it steps through several sizes.
+
+**Checks** (WebKit, iPhone 14 Pro Max, Oregon Trail): the menu shows "Fill the screen"; after tapping it, the reopened menu shows "Keep the original shape"; tapping again returns to "Fill the screen".
+
+**Ratings:** Ease 10. Not yet played by a person.
