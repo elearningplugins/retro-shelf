@@ -23,8 +23,8 @@
 <div id="dos"></div>
 <div id="status">Loading the game…</div>
 <canvas id="ink"></canvas>
-<script src="audio-unlock.js?v=31"></script>
-<script src="digits.js?v=31"></script>
+<script src="audio-unlock.js?v=32"></script>
+<script src="digits.js?v=32"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/js-dos.js"></script>
 <script>
 const EMULATORS = 'https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/emulators/';
@@ -65,8 +65,8 @@ async function start() {
       if (event !== 'ci-ready') return;
       clearTimeout(timer);
       window.ci = ci;
-      Digits.load('digits-model.json?v=31').catch(() => {});
-      Digits.loadLetters('letters-model.json?v=31').catch(() => {});
+      Digits.load('digits-model.json?v=32').catch(() => {});
+      Digits.loadLetters('letters-model.json?v=32').catch(() => {});
       showInkTip();
       document.getElementById('status').remove();
       report('ready');
@@ -108,7 +108,7 @@ function clickAt(ci, at) {
 
 /** Writing numbers: a quick stroke is ink, read by Magic Math's digit reader and typed into the game; a tap still clicks, and press-hold-then-move drags. */
 const INK_MOVE_PX = 10;
-const HOLD_TO_DRAG_MS = 450;
+const HOLD_TO_DRAG_MS = 800;
 const READ_AFTER_MS = 800;
 let gesture = null;
 let strokes = [];
@@ -333,7 +333,8 @@ let pendingDot = null;
 function touchGesture(type, id, point) {
   const ci = window.ci;
   const at = gamePoint(point);
-  if (!ci || !at) return;
+  // A touch has to start on the game, but once writing, ink follows the finger anywhere on the screen.
+  if (!ci || (type === 'start' && !at)) return;
   if (type === 'start') {
     if (gesture) return;
     clearTimeout(readTimer);
@@ -342,9 +343,12 @@ function touchGesture(type, id, point) {
     // Writing goes on, so a waiting tap is kept as a dot until this touch shows whether it is a stroke.
     if (pendingDot) clearTimeout(pendingDot.timer);
     gesture = { id, mode: 'pending', x: point.clientX, y: point.clientY, points: [{ x: point.clientX, y: point.clientY }] };
-    gesture.timer = setTimeout(() => {
+    // While a word is being written a resting finger is the start of a stroke, never a drag.
+    const writing = strokes.length > 0 || pendingDot || Date.now() - lastWordAt < LETTER_MODE_MS;
+    if (!writing) gesture.timer = setTimeout(() => {
       if (!gesture || gesture.mode !== 'pending') return;
       gesture.mode = 'drag';
+      badge('Dragging', gesture.x, gesture.y, true);
       moveTo(ci, at, true);
       setTimeout(() => ci.sendMouseButton(0, true), 100);
     }, HOLD_TO_DRAG_MS);
@@ -354,7 +358,7 @@ function touchGesture(type, id, point) {
   if (type === 'move') {
     if (gesture.mode === 'pending' && Math.hypot(point.clientX - gesture.x, point.clientY - gesture.y) > INK_MOVE_PX) { gesture.mode = 'ink'; clearTimeout(gesture.timer); drawStroke(gesture.points); }
     if (gesture.mode === 'ink') { gesture.points.push({ x: point.clientX, y: point.clientY }); drawStroke(gesture.points.slice(-2)); }
-    else if (gesture.mode === 'drag') moveTo(ci, at, false);
+    else if (gesture.mode === 'drag' && at) moveTo(ci, at, false);
     return;
   }
   clearTimeout(gesture.timer);
@@ -362,10 +366,11 @@ function touchGesture(type, id, point) {
   gesture = null;
   if (pendingDot && g.mode !== 'ink') pendingDot = null;
   // A tap while a word is still being written is the dot of an i or j, not a click; while writing letters, a tap waits a moment in case a stroke follows.
+  if (!at && g.mode === 'pending') return;
   if (g.mode === 'pending' && type === 'end' && strokes.length) { strokes.push(g.points); drawStroke(g.points); readTimer = setTimeout(readInk, READ_AFTER_MS); }
   else if (g.mode === 'pending' && type === 'end' && Date.now() - lastWordAt < LETTER_MODE_MS) { const dot = g.points; drawStroke(dot); pendingDot = { points: dot, timer: setTimeout(() => { pendingDot = null; clearInk(); clickAt(ci, at); }, DOT_WAIT_MS) }; }
   else if (g.mode === 'pending' && type === 'end') clickAt(ci, at);
-  else if (g.mode === 'drag') { moveTo(ci, at, false); setTimeout(() => ci.sendMouseButton(0, false), MIN_CLICK_MS); }
+  else if (g.mode === 'drag') { if (at) moveTo(ci, at, false); setTimeout(() => ci.sendMouseButton(0, false), MIN_CLICK_MS); }
   else if (g.mode === 'ink') {
     if (pendingDot) { clearTimeout(pendingDot.timer); strokes.push(pendingDot.points); pendingDot = null; }
     strokes.push(g.points);

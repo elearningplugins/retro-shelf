@@ -758,10 +758,22 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** Ease 9. Not yet played by a person.
 
-## Build 37: The fully trained letters model (this commit)
+## Build 37: The fully trained letters model (`4940570`)
 
 **Change:** the letters model after all 4 training passes replaces the interim one from pass 2; the README credits EMNIST and UJI Pen Characters v2 (CC BY 4.0) and describes writing names and locking buttons.
 
 **Checks** (held-out writers 51-60, interim → final): single letters 93.2% → 93.8% (right letter in the top 4: 99.4% → 99.3%); 300 random words exactly right 194 → 195; five-letter words read as words 96.4% → 97.7%, numbers still kept as numbers about 98% of the time. "Brian" from three writers' strokes is unchanged (one exact; writer 53's r and a still misread).
 
 **Ratings:** unchanged. Not yet played by a person.
+
+## Build 38: A resting finger writes instead of dragging (this commit)
+
+**From the person playing:** in Oregon Trail Deluxe, starting a capital B "from the bottom of the game image and go down ... it only lets me use part of the phone screen. if I let up and start from the bottom up, it works fine".
+
+**Cause:** a finger that rested 0.45 s before moving became a mouse drag, and the game's cursor can't leave the game picture; a quick start wrote ink normally.
+
+**Change:** a drag now needs a 0.8 s rest, never happens while a word is being written (strokes waiting to be read, or letters typed in the last 10 s), and shows a "Dragging" note when it starts. A drag that ends off the game still lets go of the mouse button. PLAYER_VERSION 32.
+
+**Checks** (WebKit, iPhone 14 Pro Max, Oregon Trail Deluxe): rest 0.6 s then draw down past the game's bottom → ink, 124 px below the picture; rest 0.9 s with nothing written → drag with the note; rest 0.9 s while writing a name → ink.
+
+**Ratings:** Ease 9. Not yet played by a person.
