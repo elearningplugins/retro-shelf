@@ -132,6 +132,14 @@
   #kb .row { display: flex; gap: 6px; }
   #kb button { flex: 1 1 0; min-width: 0; font-size: 19px; border-radius: 10px; }
   #kb .w2 { flex-grow: 2; } #kb .w4 { flex-grow: 4; }
+  /* Write or type text: a real text box, so iPad Scribble, the iPhone keyboard and dictation all work, typed into the DOS game on Send. */
+  #writeSheet { position: absolute; z-index: 4; left: 50%; top: calc(env(safe-area-inset-top) + 12px); transform: translateX(-50%); width: min(460px, 92vw); padding: 14px; box-sizing: border-box; border-radius: 18px; background: rgba(24,22,36,.97); box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+  #writeSheet[hidden] { display: none; }
+  #writeSheet label { display: block; color: #c9c4e0; font-size: 14px; margin: 0 2px 8px; }
+  #writeText { width: 100%; box-sizing: border-box; height: 56px; border-radius: 12px; border: 2px solid var(--accent); background: #fff; color: #111; font-size: 26px; padding: 0 14px; }
+  #writeSheet .row { display: flex; gap: 8px; margin-top: 10px; }
+  #writeSheet button { flex: 1; height: 46px; border: 0; border-radius: 23px; font: 600 16px -apple-system, sans-serif; background: #8d89a0; color: #fff; }
+  #writeSheet button[type="submit"] { background: var(--accent); color: var(--accent-ink); }
   .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 20px); transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line); padding: 10px 16px; border-radius: 12px; z-index: 30; font-size: 14px; display: none; max-width: 90vw; }
 </style>
 </head>
@@ -168,6 +176,7 @@
   <div id="menuShade"></div>
   <div id="playerBar">
     <button id="pResume" class="menu-only" title="Back to game" data-label="Back to game">▶</button>
+    <button id="pWrite" title="Write or type text" data-label="Write or type text" hidden>✍︎</button>
     <button id="pKb" title="Keyboard" hidden>⌨︎</button>
     <button id="pTouch" aria-pressed="false" title="Touch controls" data-label="Use archive.org's player" hidden>🎮</button>
     <button id="pSize" title="Change screen size" data-label="Screen size">⤢</button>
@@ -191,8 +200,13 @@
     <button data-key="Esc" style="font-size:15px">Esc</button>
     <button class="kbToggle" aria-label="Show keyboard">⌨︎</button>
   </div>
-  <div class="pad" id="pills"><button id="pillKb" type="button"><i></i>KEYBOARD</button><button id="pillMenu" type="button"><i></i>MENU</button></div>
+  <div class="pad" id="pills"><button id="pillWrite" type="button"><i></i>WRITE</button><button id="pillKb" type="button"><i></i>KEYBOARD</button><button id="pillMenu" type="button"><i></i>MENU</button></div>
   <div class="pad" id="kb" aria-label="Keyboard"></div>
+  <form id="writeSheet" hidden>
+    <label for="writeText">Write with Apple Pencil, or type or dictate. Retro Shelf types it into the game.</label>
+    <input id="writeText" type="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="send">
+    <div class="row"><button type="button" id="writeCancel">Cancel</button><button type="button" id="writeType">Type</button><button type="submit">Type + Enter</button></div>
+  </form>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -593,6 +607,7 @@ function layoutTouch() {
   const H = $('player').clientHeight;
   ['dpad', 'btns', 'kb', 'pills'].forEach((id) => $(id).classList.remove('show'));
   $('pKb').hidden = touch.mode !== 'tap' || touch.kbOpen;
+  $('pWrite').hidden = false;
   // Pad mode looks like the console controller: no bar, a MENU pill, and upright a controller body.
   const padLook = touch.mode === 'pad' && !touch.kbOpen;
   $('player').classList.toggle('dospad', padLook);
@@ -622,7 +637,7 @@ function layoutTouch() {
     const scale = Math.min(1, (H - inset.bottom - 70) / 200);
     dpad.cssText = `left:${inset.left + (G - 180 * scale) / 2}px;top:24px;transform:scale(${scale});transform-origin:0 0;`;
     btns.cssText = `right:${inset.right + (G - 142 * scale) / 2}px;top:16px;transform:scale(${scale});transform-origin:100% 0;`;
-    pills.cssText = `right:${inset.right + (G - 140) / 2}px;bottom:${inset.bottom + 12}px;`;
+    pills.cssText = `right:${inset.right + Math.max(8, (G - 220) / 2)}px;bottom:${inset.bottom + 12}px;`;
     $('padBody').style.cssText = '';
   } else {
     // The game starts right under the status bar; the controller body fills the rest.
@@ -641,6 +656,42 @@ function layoutTouch() {
   $('dpad').classList.add('show');
   $('btns').classList.add('show');
   $('pills').classList.add('show');
+}
+
+/** Shifted characters and the key under them on a US keyboard, for typing text into DOS games. */
+const SHIFTED = { '!': '1', '@': '2', '#': '3', '$': '4', '%': '5', '^': '6', '&': '7', '*': '8', '(': '9', ')': '0', '_': '-', '+': '=', ':': ';', '"': "'", '<': ',', '>': '.', '?': '/', '{': '[', '}': ']', '|': '\\', '~': '`' };
+
+/** Opens the text box; focusing it inside the tap brings up the iPhone keyboard, and Scribble works in it on iPad. */
+function openWrite() {
+  if (!gameWindow()) return;
+  $('writeSheet').hidden = false;
+  $('writeText').value = '';
+  $('writeText').focus();
+}
+function closeWrite() {
+  $('writeSheet').hidden = true;
+  $('writeText').blur();
+}
+
+/** Types the text into the game one key at a time, with Shift for capitals and symbols, then Enter if asked. */
+function sendWrite(enter) {
+  const text = $('writeText').value;
+  closeWrite();
+  const steps = [];
+  for (const ch of text) {
+    const base = SHIFTED[ch] || ch;
+    const shift = Boolean(SHIFTED[ch]) || (ch !== ch.toLowerCase());
+    const code = ch === ' ' ? KEY_CODES.Space : keyCode(base);
+    if (code) steps.push([code, shift]);
+  }
+  if (enter) steps.push([KEY_CODES.Enter, false]);
+  steps.forEach(([code, shift], i) => {
+    setTimeout(() => {
+      if (shift) sendKey(KEY_CODES.Shift, true);
+      sendKey(code, true);
+      setTimeout(() => { sendKey(code, false); if (shift) sendKey(KEY_CODES.Shift, false); }, 40);
+    }, i * 90);
+  });
 }
 
 function setKeyboard(open) {
@@ -889,6 +940,8 @@ function closePlayer(fromHash = false) {
   touch.console = false;
   $('player').classList.remove('touch');
   $('pKb').hidden = true;
+  $('pWrite').hidden = true;
+  closeWrite();
   const old = $('frame');
   if (old) old.remove();
   $('player').classList.remove('open');
@@ -1153,6 +1206,11 @@ $('sort').value = state.sort;
 $('sort').addEventListener('change', () => { state.sort = $('sort').value; localStorage.setItem('sort', state.sort); search(); });
 $('more').addEventListener('click', () => { state.page += 1; search(true); });
 $('pillKb').addEventListener('click', () => setKeyboard(true));
+$('pillWrite').addEventListener('click', openWrite);
+$('pWrite').addEventListener('click', () => { closeConsoleMenu(false); openWrite(); });
+$('writeCancel').addEventListener('click', closeWrite);
+$('writeType').addEventListener('click', () => sendWrite(false));
+$('writeSheet').addEventListener('submit', (e) => { e.preventDefault(); sendWrite(true); });
 $('pillMenu').addEventListener('click', () => window.openConsoleMenu());
 $('menuShade').addEventListener('click', () => { if (Date.now() - menuOpenedAt > 400) closeConsoleMenu(); });
 $('pResume').addEventListener('click', () => closeConsoleMenu());

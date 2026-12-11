@@ -52,7 +52,8 @@ It also notes the feelings that matter here:
 | 16. DOS taps land where the finger is; Oregon Trail in tap mode | `d2b2d9d` | 10 | 9 | 9 | 9 |
 | 17. DOS pad drawn like the console controller | `973547d` | 10 | 9 | 9 | 9 |
 | 18. Handheld player for LCD games | `531c603` | 10 | 9 | 9 | 9 |
-| 19. Write numbers on the screen in DOS games | this commit | 10 | 10 | 9 | 9 |
+| 19. Write numbers on the screen in DOS games | `8c422e6` | 10 | 10 | 9 | 9 |
+| 20. Write or type names and other text | this commit | 10 | 10 | 10 | 9 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -532,7 +533,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** unchanged. Not yet played by a person.
 
-## Build 19: Write numbers on the screen in DOS games (this commit)
+## Build 19: Write numbers on the screen in DOS games (`8c422e6`)
 
 **From the person playing:** "when I'm in a game like oregon trail deluxe [the general store's Buy column], is there anyway I could just write directly on the screen a number like 10 and have it automatically input it similar to what we did in the magic math repo"
 
@@ -548,3 +549,18 @@ Street Fighter II was also played from the title through mode select and Player 
 **Not covered:** only digits are read (no letters or decimal points). Games that need a quick drag now see ink instead; press and hold first to drag.
 
 **Ratings:** Come back 10, Fun 10 (filling in Oregon Trail's store by writing is quicker than the keyboard), Ease 9, Fit 9. Not yet played by a person.
+
+## Build 20: Write or type names and other text (this commit)
+
+**From the person playing:** "does it work for writing names?" (it didn't: the digit reader only knows 0–9), then "yes, build option 1 and push it".
+
+**Changes**
+- A text box over the game, opened by a WRITE pill (pad mode, beside KEYBOARD and MENU) or ✍︎ (tap mode, and in MENU's list). Because it's a real text box, Apple Pencil Scribble turns handwriting into text on iPad, and on iPhone the system keyboard and dictation fill it.
+- **Type** sends the text into the game key by key; **Type + Enter** also presses Enter. Capitals and symbols are typed with Shift (US layout).
+- Writing digits straight on the game (build 19) is unchanged.
+
+**Checks** (WebKit, iPhone 14 Pro Max, Carmen Sandiego): WRITE opened the box with the cursor in it; "Brian B." with Type + Enter appeared at "please identify yourself" and the game answered "There is no record of your name on Interpol files". Sideways, the three pills fit under the keys.
+
+**Not covered:** Scribble itself can't run in the test browser; it's Apple's, in any text box on iPad with a Pencil.
+
+**Ratings:** Come back 10, Fun 10, Ease 10 (names no longer need the small on-screen keyboard), Fit 9. Not yet played by a person.
