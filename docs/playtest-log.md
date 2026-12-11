@@ -848,7 +848,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** Come back 8, Fun 8. Not yet played by a person.
 
-## Build 42: No zoom on the controls, straight NES buttons (this commit)
+## Build 42: No zoom on the controls, straight NES buttons (`b7987a6`)
 
 **From the person playing** (iPad, Mario on NES): "the d pad feels unresponsive compared to the snes controller. also, the a and b buttons are slanted"; "can you prevent the browser from doing a zoom when I'm on the dpad and holding it?"
 
@@ -863,5 +863,18 @@ Street Fighter II was also played from the title through mode select and Player 
 - The NES gets B and A side by side, as on the real pad. PLAYER_VERSION 36.
 
 **Checks** (WebKit, real touch taps on Super Mario Bros.): on iPad mini sideways and iPhone 14 Pro Max sideways and upright, d-pad right, A, SELECT and MENU all worked (inputs 7, 8 and 2 pressed and released; MENU opened Retro Shelf's menu), with B and A at the same height. Whether the zoom is gone needs a person on an iPad, since emulated touches can't make Safari zoom.
+
+**Ratings:** Ease 9. Not yet played by a person.
+
+## Build 43: Locks come back on Resume (this commit)
+
+**From the person playing:** "locking a button and then refreshing and hitting resume don't keep the button locked"; then "keep locks on resume".
+
+**Change:**
+- The resume point stores which buttons are locked, and locking or unlocking saves it straight away.
+- Tapping Resume locks them again and presses them, with a note ("Y still locked on").
+- Start over lets go of every lock and drops them from the save; a different game starts with none. PLAYER_VERSION 37.
+
+**Checks** (WebKit, iPad mini sideways, Super Mario World): Y locked by hold and swipe up and saved as [1]; after a reload, Resume showed, and tapping it left Y locked, outlined, pressed (1:1) and noted. After another reload, Start over left no locks and none saved.
 
 **Ratings:** Ease 9. Not yet played by a person.

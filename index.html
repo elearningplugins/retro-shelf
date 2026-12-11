@@ -573,7 +573,7 @@ let touch = { on: false, console: false, mode: '', meta: null, kbOpen: false, sh
 function isDos(meta) { return /^dosbox/.test((meta && meta.emulator) || ''); }
 
 /** Bumped with each player change, so a phone that cached the old console.html or touch.html loads the new one. */
-const PLAYER_VERSION = '36';
+const PLAYER_VERSION = '37';
 
 /** Consoles console.html runs with Retro Shelf's own controller: archive.org's emulator names, several per console, and the controller each gets. */
 const CONSOLE_SYSTEMS = { snes: 'snes', nes: 'nes', genesis: 'genesis', megadriv: 'genesis', megadrij: 'genesis', sms: 'sms', smsj: 'sms', sg1000: 'sg1000', gamegear: 'gamegear', gba: 'gba', gameboy: 'gb', gbcolor: 'gb', tg16: 'pce', ngpc: 'ngp', lynx: 'lynx', a2600: 'a2600', a7800: 'a7800', psx: 'psx' };
