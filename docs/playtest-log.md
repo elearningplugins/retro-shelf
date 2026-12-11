@@ -829,7 +829,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** Come back 8, Fun 8. Not yet played by a person.
 
-## Build 41: PlayStation gets the controller (this commit)
+## Build 41: PlayStation gets the controller (`b264691`)
 
 **From the person playing:** "why not support other console games, playstation and arcade ones?" and "keep going on arcade and playstation".
 
@@ -847,3 +847,21 @@ Street Fighter II was also played from the title through mode select and Player 
 - Untested: whether an iPhone or iPad keeps a 300-400 MB disc in memory without Safari reloading the tab. That needs a person to try it.
 
 **Ratings:** Come back 8, Fun 8. Not yet played by a person.
+
+## Build 42: No zoom on the controls, straight NES buttons (this commit)
+
+**From the person playing** (iPad, Mario on NES): "the d pad feels unresponsive compared to the snes controller. also, the a and b buttons are slanted"; "can you prevent the browser from doing a zoom when I'm on the dpad and holding it?"
+
+**Cause:**
+- The d-pad code is the same for every console, and in WebKit the NES and SNES match: Super Mario Bros. (FCEUmm) and Super Mario World (Snes9x) both emulate at 56.5 fps, and a d-pad press reaches the core within 1-2 ms.
+- The difference the player felt fits Safari's own gestures. A resting or rolling thumb could start a zoom or magnifier, and Safari then cancels the touch, which lets go of the held direction. The controller page blocked pinch, double-tap and long-press menus, but not Safari's handling of the touches themselves, and the outer Retro Shelf page could still zoom.
+- The NES pad used the slanted Game Boy layout.
+
+**Change:**
+- Safari's touch handling is cancelled on the d-pad, buttons, shoulders and pills, while MENU and Tap to play keep their taps.
+- While a game is open, the outer page ignores pinch and double-tap zoom and has touch-action none; the shelf itself still zooms.
+- The NES gets B and A side by side, as on the real pad. PLAYER_VERSION 36.
+
+**Checks** (WebKit, real touch taps on Super Mario Bros.): on iPad mini sideways and iPhone 14 Pro Max sideways and upright, d-pad right, A, SELECT and MENU all worked (inputs 7, 8 and 2 pressed and released; MENU opened Retro Shelf's menu), with B and A at the same height. Whether the zoom is gone needs a person on an iPad, since emulated touches can't make Safari zoom.
+
+**Ratings:** Ease 9. Not yet played by a person.

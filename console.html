@@ -97,8 +97,8 @@
 <div id="screen"><div id="game"></div><div id="hint" hidden><div class="play"></div><b>Tap to play</b><button id="startOver" type="button" hidden>Start over</button></div></div>
 <div id="status">Loading the game…</div>
 <div id="pad" hidden></div>
-<script src="audio-unlock.js?v=35"></script>
-<script src="saves.js?v=35"></script>
+<script src="audio-unlock.js?v=36"></script>
+<script src="saves.js?v=36"></script>
 <script>
 // Every sound context and WebGL canvas the emulator makes is remembered, so leaving the game can release them at once instead of whenever Safari collects the removed page.
 const audioContexts = [];
@@ -112,7 +112,7 @@ const DATA = 'https://cdn.emulatorjs.org/stable/data/';
 /** archive.org emulator names Retro Shelf runs itself: the EmulatorJS core and the controller drawn for it; ids follow the RetroPad numbering EmulatorJS uses. */
 const SYSTEMS = {
   snes: { core: 'snes', face: 'diamond', buttons: { X: 9, Y: 1, A: 8, B: 0 }, shoulders: { L: 10, R: 11 }, small: { SELECT: 2, START: 3 } },
-  nes: { core: 'nes', face: 'pair', color: '#d9302e', buttons: { B: 0, A: 8 }, small: { SELECT: 2, START: 3 } },
+  nes: { core: 'nes', face: 'row', color: '#d9302e', buttons: { B: 0, A: 8 }, small: { SELECT: 2, START: 3 } },
   genesis: { core: 'segaMD', face: 'six', color: '#2f2c38', buttons: { X: 10, Y: 9, Z: 11, A: 1, B: 0, C: 8 }, small: { MODE: 2, START: 3 } },
   sms: { core: 'segaMS', romName: 'game.sms', face: 'pair', buttons: { 1: 0, 2: 8 }, small: { PAUSE: 3 } },
   gamegear: { core: 'segaGG', romName: 'game.gg', face: 'pair', buttons: { 1: 0, 2: 8 }, small: { START: 3 } },
@@ -311,7 +311,6 @@ function buildDpad() {
   return dpad;
 }
 
-/** Handheld games place their 1-4 buttons by count; built only for them, since other pads have more buttons than this table covers. */
 /** MAME's default keys for player 1's buttons 1 to 6, then START 1 and COIN 1. */
 const ARCADE_KEYS = [['Control', 'ControlLeft', 17], ['Alt', 'AltLeft', 18], [' ', 'Space', 32], ['Shift', 'ShiftLeft', 16], ['z', 'KeyZ', 90], ['x', 'KeyX', 88]];
 function arcadeControls(count, neoGeo, williams) {
@@ -325,6 +324,7 @@ function arcadeControls(count, neoGeo, williams) {
   return { buttons, small: williams ? { COIN: 30, START: 31, ADVANCE: 32 } : { COIN: 30, START: 31 } };
 }
 
+/** Handheld and arcade games place their buttons by count; built only for them, since other pads have more buttons than this table covers. */
 function handheldSpots() {
   const labels0 = Object.keys(system.buttons);
   // Five or six arcade buttons sit in two rows like a fighting game's panel: 1 to 3 on top, 4 to 6 below.
@@ -344,6 +344,8 @@ function buildFace() {
     six: { X: [10, 28], Y: [74, 12], Z: [138, -4], A: [4, 108], B: [68, 92], C: [132, 76] },
     one: { FIRE: [52, 52] },
     three: { A: [4, 92], B: [68, 70], C: [132, 48] },
+    // The NES pad has B and A side by side, not slanted like a Game Boy's.
+    row: { B: [14, 66], A: [112, 66] },
     psx: { '△': [67, 2], '□': [2, 67], '○': [132, 67], '✕': [67, 132] },
   }[system.face] || (system.face === 'hh' ? handheldSpots() : {});
   const buttons = [];
@@ -751,6 +753,8 @@ async function start() {
 }
 
 ['gesturestart', 'contextmenu', 'dblclick'].forEach((t) => window.addEventListener(t, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false }));
+// Safari still zooms, magnifies or scrolls when a thumb rests or rolls on a control, and then cancels the touch, which lets go of the held direction; cancelling its touch handling on the controls stops that (MENU keeps its tap).
+['touchstart', 'touchmove', 'touchend'].forEach((t) => document.addEventListener(t, (e) => { if (e.cancelable && e.target.closest && e.target.closest('.zone, .shoulder, .pill:not(.menu)')) e.preventDefault(); }, { passive: false }));
 start().catch((err) => fail(err.message));
 </script>
 </body>
