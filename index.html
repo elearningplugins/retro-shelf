@@ -514,7 +514,10 @@ function isDos(meta) { return /^dosbox/.test((meta && meta.emulator) || ''); }
 const CONSOLE_SYSTEMS = { snes: 'snes', nes: 'nes', genesis: 'genesis', megadriv: 'genesis', megadrij: 'genesis', sms: 'sms', smsj: 'sms', sg1000: 'sg1000', gamegear: 'gamegear', gba: 'gba', gameboy: 'gb', gbcolor: 'gb', tg16: 'pce', ngpc: 'ngp', lynx: 'lynx', a2600: 'a2600', a7800: 'a7800' };
 function consoleSystem(meta) {
   const emulator = String((meta && meta.emulator) || '').toLowerCase();
-  return CONSOLE_SYSTEMS[emulator] || '';
+  if (CONSOLE_SYSTEMS[emulator]) return CONSOLE_SYSTEMS[emulator];
+  // Handheld History's LCD games each run on a MAME driver named after the game, which console.html loads from archive.org.
+  if (emulator && asList(meta.collection).includes('handheldhistory') && String(meta.emulator_ext || '').toLowerCase() === 'zip') return 'handheld';
+  return '';
 }
 
 /** The control style a game starts with: 'pad', 'tap', or '' for archive.org's player. */
@@ -702,7 +705,7 @@ async function startGame(d, meta, mode) {
   closeConsoleMenu(false);
   if (mode && system) {
     touch.console = true;
-    mountFrame(`console.html#${new URLSearchParams({ id: d.identifier, system, ext: meta.emulator_ext || '' })}`);
+    mountFrame(`console.html#${new URLSearchParams({ id: d.identifier, system, ext: meta.emulator_ext || '', driver: meta.emulator || '' })}`);
     $('frame').style.cssText = '';
     $('frame').addEventListener('load', sendInsets);
     return;

@@ -113,6 +113,8 @@ const SYSTEMS = {
   lynx: { core: 'lynx', face: 'pair', color: '#26252b', buttons: { B: 0, A: 8 }, small: { 'OPT 1': 10, 'OPT 2': 11, PAUSE: 3 } },
   sg1000: { core: 'segaMS', romName: 'game.sg', face: 'pair', buttons: { 1: 0, 2: 8 }, small: { PAUSE: 3 } },
   a2600: { core: 'atari2600', face: 'one', buttons: { FIRE: 0 }, small: { SELECT: 2, RESET: 3 } },
+  // LCD handhelds (Handheld History) run on archive.org's own MAME builds; their buttons come from each item's key list, read at start.
+  handheld: { mame: true, face: 'hh', buttons: {}, small: {} },
   a7800: { core: 'atari7800', face: 'pair', buttons: { 1: 0, 2: 8 }, small: { SELECT: 2, PAUSE: 3, RESET: 9 } },
 };
 const COLORS = { X: '#2457c5', Y: '#1f9a4c', A: '#d9302e', B: '#f2c418', FIRE: '#d9302e', C: '#d9302e', 1: '#3a3746', 2: '#3a3746' };
@@ -121,6 +123,55 @@ const DIRS = { up: 4, down: 5, left: 6, right: 7 };
 const MIN_PRESS_MS = 60;
 
 const system = SYSTEMS[params.get('system')];
+const MAME_ENGINE = 'https://cors.archive.org/cors/emularity_engine_v1/';
+/** Keyboard keys the MAME handhelds read, by the names archive.org's key lists use; arrows are RetroPad-style 4 to 7 so the d-pad works unchanged. */
+const KEYS = { 4: ['ArrowUp', 'ArrowUp', 38], 5: ['ArrowDown', 'ArrowDown', 40], 6: ['ArrowLeft', 'ArrowLeft', 37], 7: ['ArrowRight', 'ArrowRight', 39] };
+function keyFor(name) {
+  const n = name.toLowerCase().replace(/\s*key$/, '').trim();
+  if (/ctrl|control/.test(n)) return ['Control', 'ControlLeft', 17];
+  if (/alt|option/.test(n)) return ['Alt', 'AltLeft', 18];
+  if (/shift/.test(n)) return ['Shift', 'ShiftLeft', 16];
+  if (/space/.test(n)) return [' ', 'Space', 32];
+  if (/enter|return/.test(n)) return ['Enter', 'Enter', 13];
+  if (/^\d$/.test(n)) return [n, `Digit${n}`, 48 + Number(n)];
+  if (/^[a-z]$/.test(n)) return [n, `Key${n.toUpperCase()}`, n.toUpperCase().charCodeAt(0)];
+  return null;
+}
+
+/** Reads an item's "Keys:" list ("Jump: Left CTRL Key", "Start: 1") into round buttons for action keys and pills for the rest; second-player keys and arrows (the d-pad) are left out. */
+function handheldControls(description) {
+  const text = String(description || '').replace(/<br\s*\/?>|<\/div>|<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
+  const buttons = {};
+  const small = {};
+  let next = 20;
+  for (const line of text.split('\n')) {
+    const m = line.match(/^\s*([^:]{1,40}):\s*(.+?)\s*$/);
+    if (!m || /^(keys|instructions|manual)/i.test(m[1]) || /p(layer)?\s*2/i.test(m[1])) continue;
+    const label = m[1].trim();
+    const keyName = m[2].replace(/\(.*?\)/g, '').trim();
+    if (/arrow|^up$|^down$|^left$|^right$/i.test(keyName)) continue;
+    const key = keyFor(keyName);
+    if (!key || Object.values(KEYS).some((k) => k[1] === key[1])) continue;
+    KEYS[next] = key;
+    if (['ControlLeft', 'AltLeft', 'ShiftLeft', 'Space'].includes(key[1]) && Object.keys(buttons).length < 4) buttons[label] = next;
+    else if (Object.keys(small).length < 3) small[label.toUpperCase().slice(0, 12)] = next;
+    next += 1;
+  }
+  // Items without a key list get archive.org's usual layout: Left Ctrl to act, 1 to power on or start.
+  if (!Object.keys(buttons).length) { KEYS[next] = ['Control', 'ControlLeft', 17]; buttons.ACTION = next++; }
+  if (!Object.keys(small).length) { KEYS[next] = ['1', 'Digit1', 49]; small['POWER / START'] = next++; }
+  return { buttons, small };
+}
+
+/** Presses or lets go of a key for MAME, which reads keyboard events on the window. */
+function sendKey(index, down) {
+  const k = KEYS[index];
+  if (!k) return;
+  const e = new KeyboardEvent(down ? 'keydown' : 'keyup', { key: k[0], code: k[1], bubbles: true, cancelable: true });
+  Object.defineProperty(e, 'keyCode', { get: () => k[2] });
+  Object.defineProperty(e, 'which', { get: () => k[2] });
+  window.dispatchEvent(e);
+}
 
 /** Tells Retro Shelf how loading is going: 'ready' or 'failed'. */
 function report(state, detail) {
@@ -144,6 +195,7 @@ async function findRom(id, ext) {
 }
 
 function sendInput(index, value) {
+  if (system.mame) { sendKey(index, value); return; }
   const emu = window.EJS_emulator;
   if (emu && emu.gameManager) emu.gameManager.simulateInput(0, index, value);
 }
@@ -212,15 +264,17 @@ function buildFace() {
     pair: { [Object.keys(system.buttons)[0]]: [18, 90], [Object.keys(system.buttons)[1]]: [116, 44] },
     six: { X: [10, 28], Y: [74, 12], Z: [138, -4], A: [4, 108], B: [68, 92], C: [132, 76] },
     one: { FIRE: [52, 52] },
+    hh: Object.fromEntries(Object.keys(system.buttons).map((label, i, all) => [label, [[[52, 52]], [[18, 90], [116, 44]], [[6, 110], [114, 110], [60, 16]], [[67, 2], [2, 67], [132, 67], [67, 132]]][all.length - 1][i]])),
   }[system.face];
   const buttons = [];
   for (const [label, [left, top]] of Object.entries(spots)) {
     const b = el('div', 'btn', label);
-    const big = system.face === 'one';
+    const big = system.face === 'one' || (system.face === 'hh' && Object.keys(spots).length === 1);
     const upper = system.face === 'six' && 'XYZ'.includes(label);
     const color = upper ? '#5d596d' : system.color || COLORS[label] || '#d9302e';
     const dark = /^[12]$/.test(label) || system.color === '#2f2c38';
-    const size = big ? 'width:96px;height:96px;font-size:18px;' : system.face === 'six' ? `width:${upper ? 54 : 62}px;height:${upper ? 54 : 62}px;font-size:${upper ? 20 : 24}px;` : '';
+    const hhLabel = system.face === 'hh' ? `font-size:${label.length > 6 ? 12 : 15}px;line-height:1.05;text-align:center;padding:4px;box-sizing:border-box;color:rgba(255,255,255,.92);background:${['#d9302e', '#f2a516', '#2457c5', '#1f9a4c'][Object.keys(spots).indexOf(label)]};` : '';
+    const size = big ? `width:96px;height:96px;font-size:18px;${hhLabel}` : hhLabel ? hhLabel : system.face === 'six' ? `width:${upper ? 54 : 62}px;height:${upper ? 54 : 62}px;font-size:${upper ? 20 : 24}px;` : '';
     b.style.cssText = `left:${left}px;top:${top}px;background:${color};${size}${dark ? 'color:#c9c5dc;' : ''}`;
     b.dataset.i = system.buttons[label];
     face.appendChild(b);
@@ -334,6 +388,17 @@ function layout() {
     small.style.cssText = `left:50%;transform:translateX(-50%);bottom:${iB + 6}px;`;
     shoulders.forEach((s) => { s.style.cssText = `top:${shoulderTop}px;${s.id === 'shL' ? `left:${iL + 14}px` : `right:${iR + 14}px`};`; });
   }
+  fitMame();
+}
+
+/** Scales the handheld's picture to fit the screen area, keeping its shape; MAME sets the canvas's own pixel size. */
+function fitMame() {
+  const canvas = system.mame && document.getElementById('canvas');
+  if (!canvas) return;
+  const box = document.getElementById('screen').getBoundingClientRect();
+  const aspect = Number(canvas.dataset.aspect) || 4 / 3;
+  const w = Math.min(box.width, box.height * aspect);
+  canvas.style.cssText = `width:${w}px;height:${w / aspect}px;margin:${(box.height - w / aspect) / 2}px auto 0;display:block;`;
 }
 
 /** On iPhone the emulator waits for sound, which Safari starts only after a tap, so a hint shows until it is running; it runs again after the player comes back from another app or tab, when the sound is suspended again. */
@@ -417,6 +482,7 @@ function offerResume(record) {
 
 /** Restarts the game from power-on and drops its snapshot; the game's own save file stays. */
 window.startOver = () => {
+  if (system.mame) { location.reload(); return; }
   const emu = window.EJS_emulator;
   emu.gameManager.restart();
   if (emu.play) emu.play();
@@ -428,12 +494,75 @@ window.menuOpened = () => { window.saveNow(); if (window.EJS_emulator && window.
 window.menuClosed = () => { if (window.EJS_emulator && window.EJS_emulator.play && !choosing) window.EJS_emulator.play(); };
 window.addEventListener('pageshow', () => { if (window.EJS_emulator && window.EJS_emulator.started) waitForSound(true); });
 
+/** Fetches a file, unpacking gzip only when the browser hasn't already (archive.org marks its .gz engine files as gzip-encoded). */
+async function fetchBytes(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = new Uint8Array(await res.arrayBuffer());
+  if (data[0] !== 0x1f || data[1] !== 0x8b) return data;
+  return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+}
+
+/** Starts an LCD handheld the way archive.org's player does: its MAME build, the item's zip in /emulator, and the driver's own settings file. */
+async function startHandheld(id) {
+  const driver = params.get('driver');
+  if (!driver) throw new Error('missing handheld driver');
+  const [config, item] = await Promise.all([
+    fetch(`${MAME_ENGINE}${encodeURIComponent(driver)}.json`).then((r) => { if (!r.ok) throw new Error('no emulator settings'); return r.json(); }),
+    fetch(`https://archive.org/metadata/${encodeURIComponent(id)}`).then((r) => r.json()),
+  ]);
+  Object.assign(system, handheldControls([].concat(item.metadata && item.metadata.description || []).join('\n')));
+  buildPad();
+  const zips = (item.files || []).filter((f) => f.source === 'original' && /\.zip$/i.test(f.name));
+  const zipFile = zips.find((f) => f.name.toLowerCase() === `${driver}.zip`) || zips[0];
+  if (!zipFile) throw new Error('no game file');
+  const [js, wasm, zip] = await Promise.all([
+    fetchBytes(MAME_ENGINE + config.wasmjs_filename),
+    fetchBytes(MAME_ENGINE + config.wasm_filename),
+    fetchBytes(`https://cors.archive.org/cors/${encodeURIComponent(id)}/${zipFile.name.split('/').map(encodeURIComponent).join('/')}`),
+  ]);
+  const [w, h] = config.native_resolution || [640, 480];
+  const canvas = document.createElement('canvas');
+  // MAME's build finds its picture and keyboard target by the id #canvas.
+  canvas.id = 'canvas';
+  canvas.width = w;
+  canvas.height = h;
+  canvas.dataset.aspect = w / h;
+  document.getElementById('game').appendChild(canvas);
+  layout();
+  const timer = setTimeout(() => fail('timed out'), 60000);
+  window.Module = {
+    canvas,
+    wasmBinary: wasm.buffer,
+    arguments: [driver, '-verbose', '-rompath', 'emulator', '-window', '-nokeepaspect', '-resolution', `${w}x${h}`, ...(config.extra_args || [])],
+    preRun: [() => {
+      window.Module.FS_createPath('/', 'emulator', true, true);
+      window.Module.FS_createDataFile('/emulator', `${driver}.zip`, zip, true, true);
+    }],
+    print: () => {},
+    printErr: () => {},
+    onRuntimeInitialized: () => {
+      clearTimeout(timer);
+      const status = document.getElementById('status');
+      if (status) status.remove();
+      report('ready');
+      waitForSound();
+      layout();
+    },
+  };
+  const script = document.createElement('script');
+  script.src = URL.createObjectURL(new Blob([js], { type: 'text/javascript' }));
+  script.onerror = () => fail('emulator failed to load');
+  document.body.appendChild(script);
+}
+
 async function start() {
   const id = params.get('id');
   if (!id || !system) throw new Error('missing game details');
+  addEventListener('resize', layout);
+  if (system.mame) { await startHandheld(id); return; }
   buildPad();
   layout();
-  addEventListener('resize', layout);
   let rom = await findRom(id, params.get('ext'));
   // Genesis Plus GX picks the console from the file's extension, and archive.org names Game Gear files .bin, so those are renamed.
   if (system.romName && !/\.zip$/i.test(rom)) {

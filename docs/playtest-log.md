@@ -50,7 +50,8 @@ It also notes the feelings that matter here:
 | 14. Screen-size button hidden on console games | `b96d3fd` | 9 | 9 | 9 | 9 |
 | 15. Resume, in-game saves, MENU button | `b8d95b8` | 10 | 9 | 9 | 9 |
 | 16. DOS taps land where the finger is; Oregon Trail in tap mode | `d2b2d9d` | 10 | 9 | 9 | 9 |
-| 17. DOS pad drawn like the console controller | this commit | 10 | 9 | 9 | 9 |
+| 17. DOS pad drawn like the console controller | `973547d` | 10 | 9 | 9 | 9 |
+| 18. Handheld player for LCD games | this commit | 10 | 9 | 9 | 9 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -492,7 +493,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** unchanged. Not yet played by a person.
 
-## Build 17: DOS pad drawn like the console controller (this commit)
+## Build 17: DOS pad drawn like the console controller (`973547d`)
 
 **From the person playing:** "this looks awful in carmen san diego" (upright: plain dark boxes, Retro Shelf's buttons above the game).
 
@@ -503,5 +504,29 @@ Street Fighter II was also played from the title through mode select and Player 
 - Sideways, the d-pad and keys sit high at the sides with the pills under the keys.
 
 **Checks** (WebKit, iPhone 14 Pro Max, Carmen Sandiego 1985): screenshots upright and sideways; three Enter taps moved the game from the title to "please identify yourself"; MENU lists the six items; KEYBOARD opens the full keyboard with the bar back for closing it.
+
+**Ratings:** unchanged. Not yet played by a person.
+
+## Build 18: Handheld player for LCD games (this commit)
+
+**From the person playing:** "figure out how to add gamepad support for … Sonic the Hedgehog (Handheld)", then "yes, build the handheld player".
+
+**How it works**
+- Handheld History's games (73 with an emulator) each run on a MAME driver named after the game (`tsonic`). archive.org serves the driver's settings (`emularity_engine_v1/<driver>.json`) and a MAME build per chip family (`mamehh_sm510.js` and `.wasm`), with open CORS. EmulatorJS has no such drivers.
+- `console.html` gains a handheld mode: it loads that build, puts the item's zip in `/emulator` and starts the driver with archive.org's own arguments. Presses reach MAME as keyboard events.
+- The pad is built from the item's "Keys:" list. Keys on Left Ctrl, Left Alt, Space or Left Shift become up to four round, labelled buttons; number and letter keys (Start, Select, Power On, Display) become pills beside MENU; arrows are the d-pad; second-player keys are left out. Items without a list get Action (Left Ctrl) and Power / Start (1).
+- The app sends Handheld History items with a zip to this player; MENU's "Use archive.org's player" switches back.
+
+**Found and fixed while building**
+- archive.org marks its `.gz` engine files as gzip-encoded, so the browser unpacks them already; unpacking again failed. Only bytes that are still gzip are unpacked now.
+- MAME finds its picture and keyboard target by the id `#canvas`; any other id left the screen black.
+
+**Checks** (WebKit, iPhone 14 Pro Max)
+- Sonic: POWER ON showed Sonic; holding right on the d-pad started him running; Action made him spin-jump. Upright and sideways, the LCD and its background art fit the screen.
+- Double Dragon: Kick Left, Kick Right, Special Technique, Punch, plus Start and Select; running mid-fight.
+- Bambino Basketball: Dribble Low, Medium and High, plus Start and Display; running.
+- Console regression: Super Mario World menu, pause, resume, battery save and Start over all unchanged.
+
+**Not covered:** no resume for handhelds (their MAME build has no save states here); games with number-pad controls (Mattel World Championship Baseball) only get the keys the parser understands.
 
 **Ratings:** unchanged. Not yet played by a person.
