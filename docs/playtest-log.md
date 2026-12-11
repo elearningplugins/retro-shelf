@@ -766,7 +766,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** unchanged. Not yet played by a person.
 
-## Build 38: A resting finger writes instead of dragging (this commit)
+## Build 38: A resting finger writes instead of dragging (`3a691b5`)
 
 **From the person playing:** in Oregon Trail Deluxe, starting a capital B "from the bottom of the game image and go down ... it only lets me use part of the phone screen. if I let up and start from the bottom up, it works fine".
 
@@ -777,3 +777,20 @@ Street Fighter II was also played from the title through mode select and Player 
 **Checks** (WebKit, iPhone 14 Pro Max, Oregon Trail Deluxe): rest 0.6 s then draw down past the game's bottom → ink, 124 px below the picture; rest 0.9 s with nothing written → drag with the note; rest 0.9 s while writing a name → ink.
 
 **Ratings:** Ease 9. Not yet played by a person.
+
+## Playtest: top 20 DOS and top 20 console games on build 38
+
+**How:** WebKit emulating an iPhone 14 Pro Max, the 20 most-downloaded games in archive.org's MS-DOS games collection and in the Console Living Room, opened by link. Each DOS game got a mix of input: a tap on the game, two Enters, a drawn 7, "Brian" handwritten with a held-out writer's real strokes, "Hi 42" from the write box with Type + Enter, then the menu and the sideways layout. Each console game got a tap, Start, a face button, the MENU pill and the sideways layout.
+
+**DOS (17 of 20 with Retro Shelf controls):**
+- Every game with controls took every input: taps clicked, Enters arrived, the 7 typed 7, Brian typed ⇧BRIAN with no Enter, and the write box typed ⇧HI␣42⏎. No page errors, and the menu and sideways layout fit in all 17.
+- The drawn 7 got its automatic Enter in 14 games. In Oregon Trail Deluxe, Wolfenstein 3D and Bust-A-Move the screen changed while it was typed (animation or the game reacting), so the guard held Enter back, as intended.
+- Starting controls: Tap the screen for Oregon Trail, Oregon Trail Deluxe, SimCity, Dune II and Scorched Earth; Gamepad for the action games and Carmen Sandiego (by title).
+- Doom 2 and Die Siedler 2 open in archive.org's player, because neither page has MobyGames labels and neither title is on Retro Shelf's list. Doom 2 would suit the Gamepad if it gets a title rule.
+- Leisure Suit Larry 1 is turned away by the mature-content filter, as designed.
+
+**Console (16 of 20 with the controller):**
+- All 16 started and passed Start and a face button to the game (Atari 2600 FIRE, Genesis C, SNES X, A or 1 elsewhere). The MENU pill opened Retro Shelf's menu, EmulatorJS's own ☰ never appeared, and the sideways layout fit. That includes Sonic Classic Heroes and Fix-It Felix Jr., the Genesis games that failed before build 30.
+- Crash Team Racing, JoJo's Bizarre Adventure, Pepsiman (PlayStation) and The Simpsons (arcade) use archive.org's player, as designed for now.
+
+**Bugs found:** none new. Only Doom 2's missing title rule and the PlayStation and arcade gaps above stand out.
