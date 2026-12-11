@@ -23,8 +23,8 @@
 <div id="dos"></div>
 <div id="status">Loading the game…</div>
 <canvas id="ink"></canvas>
-<script src="audio-unlock.js?v=21"></script>
-<script src="digits.js?v=21"></script>
+<script src="audio-unlock.js?v=22"></script>
+<script src="digits.js?v=22"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/js-dos.js"></script>
 <script>
 const EMULATORS = 'https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/emulators/';
@@ -65,7 +65,7 @@ async function start() {
       if (event !== 'ci-ready') return;
       clearTimeout(timer);
       window.ci = ci;
-      Digits.load('digits-model.json?v=21').catch(() => {});
+      Digits.load('digits-model.json?v=22').catch(() => {});
       showInkTip();
       document.getElementById('status').remove();
       report('ready');
@@ -183,19 +183,15 @@ function showInkTip() {
   setTimeout(() => tip.remove(), 5000);
 }
 
-/** Retro Shelf sends taps and clicks on the picture to the game itself, holding each press long enough to register. */
-function onPointer(e) {
-  e.stopImmediatePropagation();
-  if (e.cancelable) e.preventDefault();
+/** A finger or pencil: a tap clicks, a quick stroke is ink, press-hold-then-move drags. Fed from touch events, which keep coming after Safari cancels a stroke's pointer events a few pixels in. */
+function touchGesture(type, id, point) {
   const ci = window.ci;
-  const at = gamePoint(e);
+  const at = gamePoint(point);
   if (!ci || !at) return;
-  // A real mouse clicks and drags as before; fingers and pencils can also write.
-  if (e.pointerType === 'mouse') { mousePointer(e, ci, at); return; }
-  if (e.type === 'pointerdown') {
+  if (type === 'start') {
     if (gesture) return;
     clearTimeout(readTimer);
-    gesture = { id: e.pointerId, mode: 'pending', x: e.clientX, y: e.clientY, points: [{ x: e.clientX, y: e.clientY }] };
+    gesture = { id, mode: 'pending', x: point.clientX, y: point.clientY, points: [{ x: point.clientX, y: point.clientY }] };
     gesture.timer = setTimeout(() => {
       if (!gesture || gesture.mode !== 'pending') return;
       gesture.mode = 'drag';
@@ -204,20 +200,36 @@ function onPointer(e) {
     }, HOLD_TO_DRAG_MS);
     return;
   }
-  if (!gesture || e.pointerId !== gesture.id) return;
-  if (e.type === 'pointermove') {
-    if (gesture.mode === 'pending' && Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) > INK_MOVE_PX) { gesture.mode = 'ink'; clearTimeout(gesture.timer); }
-    if (gesture.mode === 'ink') { gesture.points.push({ x: e.clientX, y: e.clientY }); drawStroke(gesture.points.slice(-2)); }
+  if (!gesture || id !== gesture.id) return;
+  if (type === 'move') {
+    if (gesture.mode === 'pending' && Math.hypot(point.clientX - gesture.x, point.clientY - gesture.y) > INK_MOVE_PX) { gesture.mode = 'ink'; clearTimeout(gesture.timer); drawStroke(gesture.points); }
+    if (gesture.mode === 'ink') { gesture.points.push({ x: point.clientX, y: point.clientY }); drawStroke(gesture.points.slice(-2)); }
     else if (gesture.mode === 'drag') moveTo(ci, at, false);
     return;
   }
   clearTimeout(gesture.timer);
   const g = gesture;
   gesture = null;
-  if (g.mode === 'pending') clickAt(ci, at);
+  if (g.mode === 'pending' && type === 'end') clickAt(ci, at);
   else if (g.mode === 'drag') { moveTo(ci, at, false); setTimeout(() => ci.sendMouseButton(0, false), MIN_CLICK_MS); }
-  // iPhone Safari sometimes ends a stroke with pointercancel instead of pointerup; the ink still counts.
   else if (g.mode === 'ink') { strokes.push(g.points); readTimer = setTimeout(readInk, READ_AFTER_MS); }
+}
+
+function onTouch(e) {
+  e.stopImmediatePropagation();
+  if (e.cancelable) e.preventDefault();
+  const type = { touchstart: 'start', touchmove: 'move', touchend: 'end', touchcancel: 'cancel' }[e.type];
+  for (const t of e.changedTouches) touchGesture(type, t.identifier, t);
+}
+
+/** Pointer events serve a real mouse only; fingers and pencils come through touch events. */
+function onPointer(e) {
+  e.stopImmediatePropagation();
+  if (e.cancelable) e.preventDefault();
+  if (e.pointerType !== 'mouse') return;
+  const ci = window.ci;
+  const at = gamePoint(e);
+  if (ci && at) mousePointer(e, ci, at);
 }
 
 /** Mouse: press clicks where it points and dragging holds the button, as on a PC. */
@@ -238,7 +250,8 @@ function mousePointer(e, ci, at) {
   }
 }
 ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].forEach((t) => window.addEventListener(t, onPointer, { capture: true, passive: false }));
-['touchstart', 'touchmove', 'touchend', 'touchcancel', 'mousedown', 'mousemove', 'mouseup', 'click', 'contextmenu'].forEach((t) => window.addEventListener(t, (e) => { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); }, { capture: true, passive: false }));
+['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach((t) => window.addEventListener(t, onTouch, { capture: true, passive: false }));
+['mousedown', 'mousemove', 'mouseup', 'click', 'contextmenu'].forEach((t) => window.addEventListener(t, (e) => { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); }, { capture: true, passive: false }));
 document.body.style.touchAction = 'none';
 
 // js-dos loads deferred so the loading message shows at once; it is ready by DOMContentLoaded.

@@ -54,7 +54,8 @@ It also notes the feelings that matter here:
 | 18. Handheld player for LCD games | `531c603` | 10 | 9 | 9 | 9 |
 | 19. Write numbers on the screen in DOS games | `8c422e6` | 10 | 10 | 9 | 9 |
 | 20. Write or type names and other text | `aef70c7` | 10 | 10 | 10 | 9 |
-| 21. Players load fresh after updates; cancelled strokes still count | this commit | 10 | 10 | 10 | 9 |
+| 21. Players load fresh after updates; cancelled strokes still count | `952011d` | 10 | 10 | 10 | 9 |
+| 22. Ink follows the finger through Safari's stroke cancel | this commit | 10 | 10 | 10 | 9 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -566,7 +567,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** Come back 10, Fun 10, Ease 10 (names no longer need the small on-screen keyboard), Fit 9. Not yet played by a person.
 
-## Build 21: Players load fresh after updates; cancelled strokes still count (this commit)
+## Build 21: Players load fresh after updates; cancelled strokes still count (`952011d`)
 
 **From the person playing:** "I'm not seeing that drawing numbers works in oregon trail delux"
 
@@ -577,5 +578,19 @@ Street Fighter II was also played from the title through mode select and Player 
 **Checks** (WebKit, iPhone 14 Pro Max): Oregon Trail strokes still read "10" and type 1 and 0, and a tap still clicks; Oregon Trail, Carmen and Super Mario World open `touch.html?v=21` and `console.html?v=21`.
 
 **Not covered:** real finger strokes on an iPhone can't be driven in the test browser (Playwright's WebKit only taps), so this needs the person to try again.
+
+**Ratings:** unchanged. Not yet played by a person.
+
+## Build 22: Ink follows the finger through Safari's stroke cancel (this commit)
+
+**From the person playing:** "when I do the numbers like 20, it'll draw like 4 or 5 pixels and then just stop. why?"
+
+**Cause:** a few pixels into a stroke, iPhone Safari decides the finger may be starting a scroll or zoom and sends pointercancel; after that no more pointer events arrive for that finger. Touch events keep coming, because Retro Shelf already cancels the scroll itself.
+
+**Change:** fingers and pencils are now followed with touch events (tap, ink, press-hold drag); pointer events serve a real mouse only. `PLAYER_VERSION` is 22, so phones load the new player.
+
+**Checks** (WebKit, iPhone 14 Pro Max, Oregon Trail): a one-stroke "2" with a pointercancel injected mid-stroke, then a "0", read as "20" and typed 2 and 0, with no clicks during the ink; a real tap still clicked once.
+
+**Not covered:** the test browser can't produce real finger strokes, so this needs trying on the phone.
 
 **Ratings:** unchanged. Not yet played by a person.
