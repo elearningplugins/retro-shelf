@@ -85,7 +85,7 @@
   #player.menued #playerBar, #playerBar .menu-only, #menuShade { display: none; }
   /* Elsewhere the bar is a single ☰ that opens the same list; controller screens use their MENU pill instead. */
   #player:not(.menu) #playerBar > :not(#pMenu) { display: none; }
-  #player.menu #pMenu, #player:not(.menued) #pRestart { display: none !important; }
+  #player.menu #pMenu { display: none !important; }
   #player.menu #menuShade { display: block; position: absolute; inset: 0; z-index: 2; background: rgba(8,7,16,.72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
   #player.menu #playerBar { display: grid; grid-template-columns: 1fr; gap: 10px; position: absolute; z-index: 3; left: 50%; top: 50%; right: auto; transform: translate(-50%, -50%); width: min(300px, 80vw); max-height: calc(100% - 32px); overflow-y: auto; opacity: 1; }
   @media (orientation: landscape) { #player.menu #playerBar { grid-template-columns: 1fr 1fr; width: min(620px, 92vw); } }
@@ -98,7 +98,6 @@
   #player.menu #playerBar #pTouch { background: #8d89a0; color: #fff; }
   #player.menued:not(.dospad).menu #playerBar #pTouch::after { content: "Use archive.org's player"; }
   #player.dospad.menu #playerBar #pTouch::after { content: "Change controls"; }
-  #player.dospad.menu #playerBar #pRestart { display: none; }
   /* DOS pad mode upright: a controller body under the game, drawn like the console pads. */
   #padBody { position: absolute; left: 0; right: 0; bottom: 0; display: none; background: linear-gradient(#e4e2ea, #cfccd8); border-radius: 28px 28px 0 0; box-shadow: inset 0 2px 0 #f4f3f7, 0 -2px 10px rgba(0,0,0,.5); }
   #player.dospad.upright #padBody { display: block; }
@@ -189,7 +188,6 @@
     <button id="pSize" title="Change screen size" data-label="Screen size">⤢</button>
     <button id="pStar" aria-pressed="false" title="Favorite" data-label="Favorite">☆</button>
     <button id="pRestart" class="menu-only" title="Start over" data-label="Start over">↺</button>
-    <a id="pInfo" href="#" target="_blank" rel="noopener" title="Open on archive.org" data-label="Open on archive.org">ⓘ</a>
     <button id="pClose" title="Back to shelf" data-label="Back to the shelf">✕</button>
   </div>
   <div id="padBody"></div>
@@ -910,7 +908,6 @@ async function play(d, fromHash = false) {
   screenOptions = [];
   const old = $('frame');
   if (old) old.remove();
-  $('pInfo').href = `https://archive.org/details/${encodeURIComponent(d.identifier)}`;
   syncStar($('pStar'), d.identifier);
   $('player').classList.add('open');
   document.body.classList.add('playing');
@@ -1228,14 +1225,21 @@ $('pillMenu').addEventListener('click', () => window.openConsoleMenu());
 $('pMenu').addEventListener('click', () => window.openConsoleMenu());
 $('menuShade').addEventListener('click', () => { if (Date.now() - menuOpenedAt > 400) closeConsoleMenu(); });
 $('pResume').addEventListener('click', () => closeConsoleMenu());
-$('pRestart').addEventListener('click', () => { const w = consoleWindow(); closeConsoleMenu(false); if (w) try { w.startOver(); } catch {} });
+// Consoles start over from their own resume save; other games have no save here, so they ask first and then reload the game.
+$('pRestart').addEventListener('click', () => {
+  const w = consoleWindow();
+  if (w) { closeConsoleMenu(false); try { w.startOver(); } catch {} return; }
+  if (!current || !confirm('Start this game over? Anything not saved in the game is lost.')) return;
+  closeConsoleMenu(false);
+  if (touch.meta) startGame(current, touch.meta, touch.on ? touch.mode : '');
+  else { const f = $('frame'); if (f) f.src = f.src; }
+});
 $('pClose').addEventListener('click', () => history.length > 1 && history.state && history.state.play ? history.back() : closePlayer());
 $('pStar').addEventListener('click', () => { if (current) toggleFavorite(current); });
 // Menu items that change the screen close the menu first; Favorite stays open so its new state shows.
 $('pSize').addEventListener('click', () => { closeConsoleMenu(); cycleScreen(); });
 $('pTouch').addEventListener('click', () => { closeConsoleMenu(false); cycleTouch(); });
 $('pKb').addEventListener('click', () => { closeConsoleMenu(); setKeyboard(true); });
-$('pInfo').addEventListener('click', () => closeConsoleMenu());
 $('pClear').addEventListener('click', () => { closeConsoleMenu(); const w = gameWindow(); if (w && w.clearField) w.clearField(); });
 ['dpad', 'btns', 'kb'].forEach((id) => bindPad($(id)));
 window.addEventListener('resize', layoutPlayer);
