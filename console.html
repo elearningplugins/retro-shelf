@@ -22,8 +22,8 @@
   #startOver { margin-top: 8px; padding: 10px 20px; border: 1px solid rgba(255,255,255,.35); border-radius: 22px; background: rgba(20,18,30,.7); color: #e4e0f5; font: 600 15px -apple-system, sans-serif; }
   @keyframes hint-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
   #status { position: absolute; inset: 0; display: grid; place-items: center; color: #a19cb8; font-size: 16px; text-align: center; padding: 20px; pointer-events: none; }
-  /* EmulatorJS's own menu bar and touch pad are replaced by Retro Shelf's controller. */
-  .ejs_menu_bar, .ejs_virtualGamepad_parent, .ejs_context_menu { display: none !important; }
+  /* EmulatorJS's own menu bar, touch pad and touch-screen ☰ (ejs_virtualGamepad_open) are replaced by Retro Shelf's controller and MENU pill. */
+  .ejs_menu_bar, .ejs_virtualGamepad_parent, .ejs_virtualGamepad_open, .ejs_context_menu { display: none !important; }
   /* EmulatorJS's own "Click to resume Emulator" popup, with an undefined title; Retro Shelf's tap hint does that job. */
   .ejs_popup_container { display: none !important; }
 
@@ -35,6 +35,10 @@
   .zone { position: absolute; touch-action: none; z-index: 1; }
   .small, .shoulder { z-index: 1; }
   .btn { position: absolute; display: grid; place-items: center; font-weight: 800; border-radius: 50%; color: rgba(0,0,0,.45); font-size: 26px; box-shadow: 0 4px 0 rgba(0,0,0,.3), inset 0 -3px 0 rgba(0,0,0,.15), inset 0 2px 0 rgba(255,255,255,.35); transition: transform .04s; }
+  /* A locked button glows and wears a small lock, so it is clear the game sees it held. */
+  .btn.locked, .shoulder.locked { outline: 3px solid #ffd447; outline-offset: 3px; }
+  .btn.locked::after, .shoulder.locked::after { content: "🔒"; position: absolute; top: -10px; right: -10px; font-size: 14px; }
+  #lockNote { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 30; padding: 8px 14px; border-radius: 16px; background: rgba(20,18,30,.88); color: #fff; font: 600 14px -apple-system, sans-serif; pointer-events: none; transition: opacity .3s; }
   .btn.down, .dir.down { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.3), inset 0 2px 4px rgba(0,0,0,.3); }
   .landscape .btn { opacity: .78; }
 
@@ -93,8 +97,8 @@
 <div id="screen"><div id="game"></div><div id="hint" hidden><div class="play"></div><b>Tap to play</b><button id="startOver" type="button" hidden>Start over</button></div></div>
 <div id="status">Loading the game…</div>
 <div id="pad" hidden></div>
-<script src="audio-unlock.js?v=27"></script>
-<script src="saves.js?v=27"></script>
+<script src="audio-unlock.js?v=28"></script>
+<script src="saves.js?v=28"></script>
 <script>
 const params = new URLSearchParams(location.hash.slice(1));
 const DATA = 'https://cdn.emulatorjs.org/stable/data/';
@@ -207,14 +211,50 @@ function wakeAudio() {
 
 /** Holds a button down and lets go no sooner than MIN_PRESS_MS later. */
 const pressedAt = new Map();
+/** Holding a face or shoulder button this long locks it down (Delta's "hold button"); holding it again unlocks it. */
+const LOCK_HOLD_MS = 600;
+/** Buttons the player has locked, by input index, with their on-screen element. */
+const locked = new Map();
+const lockTimers = new Map();
+let locksSuspended = false;
+
+function lockNote(text) {
+  let n = document.getElementById('lockNote');
+  if (!n) { n = el('div'); n.id = 'lockNote'; document.body.appendChild(n); }
+  n.textContent = text;
+  n.style.opacity = '1';
+  clearTimeout(lockNote.timer);
+  lockNote.timer = setTimeout(() => { n.style.opacity = '0'; }, 1800);
+}
+
+/** While locked, a tap lets go for as long as it is held, then the lock holds it again. */
 function press(index, el) {
   pressedAt.set(index, Date.now());
-  sendInput(index, 1);
+  sendInput(index, locked.has(index) ? 0 : 1);
   if (el) el.classList.add('down');
+  if (el && (el.classList.contains('btn') || el.classList.contains('shoulder'))) {
+    clearTimeout(lockTimers.get(index));
+    lockTimers.set(index, setTimeout(() => {
+      const label = el.textContent.trim();
+      if (locked.has(index)) { locked.delete(index); el.classList.remove('locked'); lockNote(`${label} unlocked`); }
+      else { locked.set(index, el); el.classList.add('locked'); sendInput(index, 1); lockNote(`${label} locked on: tap it to let go a moment, hold to unlock`); }
+    }, LOCK_HOLD_MS));
+  }
 }
 function release(index, el) {
+  clearTimeout(lockTimers.get(index));
   const wait = Math.max(0, MIN_PRESS_MS - (Date.now() - (pressedAt.get(index) || 0)));
-  setTimeout(() => { sendInput(index, 0); if (el) el.classList.remove('down'); }, wait);
+  setTimeout(() => {
+    if (el) el.classList.remove('down');
+    if (locked.has(index)) { if (!locksSuspended) sendInput(index, 1); return; }
+    sendInput(index, 0);
+  }, wait);
+}
+
+/** Pausing lets go of locked buttons; resuming presses them again. */
+function suspendLocks(suspend) {
+  locksSuspended = suspend;
+  for (const index of locked.keys()) sendInput(index, suspend ? 0 : 1);
 }
 
 function el(tag, cls, html) {
@@ -496,8 +536,8 @@ window.startOver = () => {
 };
 
 /** Retro Shelf's menu pauses the game while it is open. */
-window.menuOpened = () => { window.saveNow(); if (window.EJS_emulator && window.EJS_emulator.pause && !choosing) window.EJS_emulator.pause(); };
-window.menuClosed = () => { if (window.EJS_emulator && window.EJS_emulator.play && !choosing) window.EJS_emulator.play(); };
+window.menuOpened = () => { suspendLocks(true); window.saveNow(); if (window.EJS_emulator && window.EJS_emulator.pause && !choosing) window.EJS_emulator.pause(); };
+window.menuClosed = () => { if (window.EJS_emulator && window.EJS_emulator.play && !choosing) window.EJS_emulator.play(); suspendLocks(false); };
 window.addEventListener('pageshow', () => { if (window.EJS_emulator && window.EJS_emulator.started) waitForSound(true); });
 
 /** Fetches a file, unpacking gzip only when the browser hasn't already (archive.org marks its .gz engine files as gzip-encoded). */

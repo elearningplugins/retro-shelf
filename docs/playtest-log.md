@@ -64,7 +64,7 @@ It also notes the feelings that matter here:
 | 28. A controls chooser instead of blind cycling | `b49ca65` | 10 | 10 | 10 | 10 |
 | 29. DOS games start with controls their labels suggest | `5fc6c9d` | 10 | 10 | 9 | 9 |
 | 30. A Shift button on the DOS gamepad | `0fb07b0` | 10 | 10 | 10 | 10 |
-| 31. A written number submits itself | this commit | 10 | 10 | 10 | 10 |
+| 31. A written number submits itself | `50cfcff` | 10 | 10 | 10 | 10 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -686,7 +686,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** Fit 10. Not yet played by a person.
 
-## Build 31: A written number submits itself (this commit)
+## Build 31: A written number submits itself (`50cfcff`)
 
 **From the person playing:** after seeing a drawn 2 fill in Math Blaster's "1 + 1 = _", asked "can we auto submit without pressing enter?", then "make sure that auto submitting like that doesn't give us problems in other games like oregon trail".
 
@@ -699,10 +699,24 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** Ease 10 (no reach for Enter after every answer). Not yet played by a person.
 
-## Build 32: Write names, Genesis controller fixed (this commit)
+## Build 32: Write names, Genesis controller fixed (`0482d52`)
 
 **Change:** a written word is typed as letters, first letter capitalised, with no automatic Enter. A 26-letter model sits beside the digit one: the same network shape, trained on EMNIST letters plus UJI Pen Characters v2 (CC BY 4.0), interim copy after 2 of 4 training passes. A chunk counts as a word when its characters look clearly more like letters than digits on average, so numbers win close calls. The dot of an i or j joins its letter instead of clicking the game. Also fixed: every Genesis game failed to start the controller since the handheld build (the handheld button table was built for all systems); controller games keep the MENU-pill look after the page re-fits.
 
 **Checks** (WebKit): held-out writers 51-60 get 93.2% of single letters right, the right letter is in the top 4 99.4% of the time, digits 98%; numbers stay numbers about 98.5% of the time; "Brian" written with three unseen writers' strokes typed Brian, BNIAN, BRAR; Fix-It Felix Jr. now starts in the controller player.
 
 **Ratings:** Ease 8 (names need a letter or two fixed now and then). Not yet played by a person.
+
+## Build 33: Lock a button down; no EmulatorJS ☰ (this commit)
+
+**From the person playing:** screenshots of Super Mario World with a ☰ inside the game's corner next to the MENU pill; "it's hard to press Y to run while also jumping ... sticky keys", with a table of how a locked button should behave.
+
+**Research:** Delta has a built-in Hold Button (pick buttons, it holds them; aimed at Mario's run button). RetroArch overlays start holding a button after a 0.2 s long press, and its forums ask for a toggle; Dolphin has an open request to lock buttons by gesture.
+
+**Change:**
+- Holding a face or shoulder button for 0.6 s locks it: it glows with a small lock and the game sees it held. Tapping it lets go while the finger is down, then it holds again; holding it again unlocks it. MENU lets go of locked buttons while open and presses them again on close; leaving the game clears them. A note names the button each time it locks or unlocks.
+- EmulatorJS adds its own ☰ (ejs_virtualGamepad_open) on touch screens once a game starts; it is hidden now, since the MENU pill does that job. PLAYER_VERSION 28.
+
+**Checks** (WebKit, iPhone 14 Pro Max, Super Mario World, inputs sent to the emulator): hold Y → held after release, lock shown; tap → let go, held again; MENU open/close → let go, held again; hold again → unlocked; plain tap → press, release. The hiding rule beats EmulatorJS's inline style (WebKit's emulated touch doesn't make EmulatorJS draw the button, so a stand-in was checked).
+
+**Ratings:** Ease 9 (the 0.6 s hold to lock has to be learned; the note says how). Not yet played by a person.
