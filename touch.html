@@ -23,8 +23,8 @@
 <div id="dos"></div>
 <div id="status">Loading the game…</div>
 <canvas id="ink"></canvas>
-<script src="audio-unlock.js?v=25"></script>
-<script src="digits.js?v=25"></script>
+<script src="audio-unlock.js?v=26"></script>
+<script src="digits.js?v=26"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/js-dos.js"></script>
 <script>
 const EMULATORS = 'https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/emulators/';
@@ -65,7 +65,7 @@ async function start() {
       if (event !== 'ci-ready') return;
       clearTimeout(timer);
       window.ci = ci;
-      Digits.load('digits-model.json?v=25').catch(() => {});
+      Digits.load('digits-model.json?v=26').catch(() => {});
       showInkTip();
       document.getElementById('status').remove();
       report('ready');
@@ -150,6 +150,43 @@ function typeDigits(text) {
   });
 }
 
+/** Types a written number, then presses Enter a second later; touching the screen again first (another digit, or a big X) cancels the Enter. */
+const SUBMIT_DELAY_MS = 1000;
+/** If more of the screen than this changed while typing, the game already acted on the digits (a menu choice), so Enter would hit the next screen. */
+const REACTED_SHARE = 0.06;
+let submitTimer = null;
+let submitRun = 0;
+async function submitSoon(text) {
+  clearTimeout(submitTimer);
+  const run = ++submitRun;
+  const before = await gameFrame();
+  if (run !== submitRun) return;
+  typeDigits(text);
+  submitTimer = setTimeout(async () => {
+    const after = await gameFrame();
+    if (run !== submitRun) return;
+    if (before && after && changedShare(before, after) > REACTED_SHARE) return;
+    window.ci.sendKeyEvent(257, true);
+    setTimeout(() => window.ci.sendKeyEvent(257, false), KEY_HOLD_MS);
+  }, text.length * KEY_GAP_MS + SUBMIT_DELAY_MS);
+}
+
+/** The game's current picture as ImageData, or null if js-dos can't give one. */
+async function gameFrame() {
+  try { return await window.ci.screenshot(); } catch { return null; }
+}
+
+/** Share of pixels that differ between two game pictures, sampling every fourth pixel. */
+function changedShare(a, b) {
+  if (a.width !== b.width || a.height !== b.height) return 1;
+  let changed = 0, total = 0;
+  for (let i = 0; i < a.data.length; i += 16) {
+    total++;
+    if (Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]) > 48) changed++;
+  }
+  return changed / total;
+}
+
 function badge(text, x, y, miss) {
   const b = document.createElement('div');
   b.id = 'inkBadge';
@@ -207,7 +244,7 @@ function readInk() {
   const y = Math.min(...ys);
   const r = window.Digits && Digits.ready() ? Digits.read(all) : null;
   clearInk();
-  if (r && r.confidence >= 0.45) { typeDigits(r.text); badge(r.text, x, y, false); }
+  if (r && r.confidence >= 0.45) { submitSoon(r.text); badge(r.text, x, y, false); }
   else badge(window.Digits && Digits.ready() ? 'Try writing it again' : 'Getting ready…', x, y, true);
 }
 
@@ -218,7 +255,7 @@ function showInkTip() {
   localStorage.setItem(key, '1');
   const tip = document.createElement('div');
   tip.id = 'inkTip';
-  tip.textContent = 'Tip: write a number on the screen to type it';
+  tip.textContent = 'Tip: write a number on the screen to answer; a big X clears it';
   document.body.appendChild(tip);
   setTimeout(() => { tip.style.opacity = '0'; }, 4500);
   setTimeout(() => tip.remove(), 5000);
@@ -232,6 +269,8 @@ function touchGesture(type, id, point) {
   if (type === 'start') {
     if (gesture) return;
     clearTimeout(readTimer);
+    clearTimeout(submitTimer);
+    submitRun++;
     gesture = { id, mode: 'pending', x: point.clientX, y: point.clientY, points: [{ x: point.clientX, y: point.clientY }] };
     gesture.timer = setTimeout(() => {
       if (!gesture || gesture.mode !== 'pending') return;

@@ -63,7 +63,8 @@ It also notes the feelings that matter here:
 | 27. The screen size item says what it does | `9a86007` | 10 | 10 | 10 | 10 |
 | 28. A controls chooser instead of blind cycling | `b49ca65` | 10 | 10 | 10 | 10 |
 | 29. DOS games start with controls their labels suggest | `5fc6c9d` | 10 | 10 | 9 | 9 |
-| 30. A Shift button on the DOS gamepad | this commit | 10 | 10 | 10 | 10 |
+| 30. A Shift button on the DOS gamepad | `0fb07b0` | 10 | 10 | 10 | 10 |
+| 31. A written number submits itself | this commit | 10 | 10 | 10 | 10 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -675,7 +676,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** Ease 9 (some guesses will be wrong: Number Munchers is labelled educational and starts in tap though it is played with arrows). Fit 9 (the gamepad has no Shift, which Prince of Persia uses to grab ledges). Not yet played by a person.
 
-## Build 30: A Shift button on the DOS gamepad (this commit)
+## Build 30: A Shift button on the DOS gamepad (`0fb07b0`)
 
 **From the person playing:** "add the shift button" (Prince of Persia grabs ledges with Shift).
 
@@ -684,3 +685,16 @@ Street Fighter II was also played from the title through mode select and Player 
 **Checks** (WebKit; iPhone 14 Pro Max upright and sideways, iPhone SE): holding Shift and Right sends Shift down, Right down, Right up, Shift up; Shift sits 5-9 px above the pills upright and 32 px sideways, never over the game.
 
 **Ratings:** Fit 10. Not yet played by a person.
+
+## Build 31: A written number submits itself (this commit)
+
+**From the person playing:** after seeing a drawn 2 fill in Math Blaster's "1 + 1 = _", asked "can we auto submit without pressing enter?", then "make sure that auto submitting like that doesn't give us problems in other games like oregon trail".
+
+**Change:** a second after a written number is typed, Retro Shelf presses Enter. Touching the screen again first (the next digit, or a big X to clear a misread) cancels it. Before typing, it keeps a picture of the game and compares it just before Enter: if more than 6% of the screen changed, the game already acted on the digit (a menu that picks on a single key), so the Enter is skipped rather than landing on the next screen. The writing tip now reads "write a number on the screen to answer; a big X clears it". PLAYER_VERSION 26 so phones fetch the new player.
+
+**Checks** (WebKit, iPhone 14 Pro Max sideways):
+- Math Blaster Plus!: drawn answers went in and submitted with no Enter press; a wrong answer got "Try again", the right one moved to the next question.
+- Oregon Trail (1990): typing "1" alone leaves "What is your choice? 1_" waiting, so it needs the Enter; a drawn 1 moved to the next menu with nothing skipped.
+- Guard: with the game's picture changing during typing, "1" was typed and no Enter sent; with the picture unchanged, "12" was typed then Enter; touching the screen before the Enter cancelled it.
+
+**Ratings:** Ease 10 (no reach for Enter after every answer). Not yet played by a person.
