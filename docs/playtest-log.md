@@ -60,7 +60,8 @@ It also notes the feelings that matter here:
 | 24. One ☰ menu instead of a row of buttons | `c450760` | 10 | 10 | 10 | 10 |
 | 25. Draw a big X to clear a text box | `a515f51` | 10 | 10 | 9 | 10 |
 | 26. No "Open on archive.org", Start over for DOS | `8f6131c` | 10 | 10 | 10 | 10 |
-| 27. The screen size item says what it does | this commit | 10 | 10 | 10 | 10 |
+| 27. The screen size item says what it does | `9a86007` | 10 | 10 | 10 | 10 |
+| 28. A controls chooser instead of blind cycling | this commit | 10 | 10 | 10 | 10 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -642,12 +643,22 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** unchanged. Not yet played by a person.
 
-## Build 27: The screen size item says what it does (this commit)
+## Build 27: The screen size item says what it does (`9a86007`)
 
 **From the person playing:** asked for clearer words than "Screen size", which in DOS games only switches between stretched and the original shape.
 
 **Change:** in Retro Shelf's DOS player the item reads "Fill the screen" while the game is in its original shape, and "Keep the original shape" while it is stretched. The note after tapping reads "Filling the screen" or "Original shape, like the old monitor". archive.org's own player keeps "Screen size", since there it steps through several sizes.
 
 **Checks** (WebKit, iPhone 14 Pro Max, Oregon Trail): the menu shows "Fill the screen"; after tapping it, the reopened menu shows "Keep the original shape"; tapping again returns to "Fill the screen".
+
+**Ratings:** Ease 10. Not yet played by a person.
+
+## Build 28: A controls chooser instead of blind cycling (this commit)
+
+**From the person playing:** "do we even need change controls?", then "build the chooser".
+
+**Change:** in DOS games the menu item reads "Controls: Tap the screen" (or Gamepad, or archive.org's player). Tapping it swaps the menu for the three choices with the current one ticked, plus Back. Tap and Gamepad switch in place; archive.org's player restarts the game there. Console games with the controller on no longer show the item, since archive.org's player has no controller on a phone; if a console game is in archive.org's player, the item reads "Turn on the controller".
+
+**Checks** (WebKit, iPhone 14 Pro Max): Oregon Trail menu shows "Controls: Tap the screen"; the chooser ticks Tap the screen; Back returns to the menu; Gamepad switches in place and the menu then reads "Controls: Gamepad"; archive.org's player loads its embed; Sunday (NES) with the controller on shows no controls item.
 
 **Ratings:** Ease 10. Not yet played by a person.

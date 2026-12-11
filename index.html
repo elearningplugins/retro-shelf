@@ -96,8 +96,11 @@
   #player.menu #playerBar #pResume { background: var(--accent); color: var(--accent-ink); }
   #player.menu #playerBar #pStar[aria-pressed="true"]::after { content: "Remove favorite"; }
   #player.menu #playerBar #pTouch { background: #8d89a0; color: #fff; }
-  #player.menued:not(.dospad).menu #playerBar #pTouch::after { content: "Use archive.org's player"; }
-  #player.dospad.menu #playerBar #pTouch::after { content: "Change controls"; }
+  /* The controls chooser swaps the menu list for its choices, with the current one ticked. */
+  #player.menu:not(.choosing) #playerBar .choice, #player.menu.choosing #playerBar > :not(.choice) { display: none; }
+  #player.menu #playerBar .choice[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); }
+  #player.menu #playerBar .choice[aria-checked="true"]::after { content: attr(data-label) "  ✓"; }
+  #player.menu #playerBar #cBack { background: #5d5970; }
   /* DOS pad mode upright: a controller body under the game, drawn like the console pads. */
   #padBody { position: absolute; left: 0; right: 0; bottom: 0; display: none; background: linear-gradient(#e4e2ea, #cfccd8); border-radius: 28px 28px 0 0; box-shadow: inset 0 2px 0 #f4f3f7, 0 -2px 10px rgba(0,0,0,.5); }
   #player.dospad.upright #padBody { display: block; }
@@ -185,6 +188,10 @@
     <button id="pClear" title="Clear text box" data-label="Clear text box" hidden>⌫</button>
     <button id="pKb" title="Keyboard" data-label="Keyboard" hidden>⌨︎</button>
     <button id="pTouch" aria-pressed="false" title="Touch controls" data-label="Change controls" hidden>🎮</button>
+    <button id="cTap" class="menu-only choice" data-mode="tap" data-label="Tap the screen">👆</button>
+    <button id="cPad" class="menu-only choice" data-mode="pad" data-label="Gamepad">🎮</button>
+    <button id="cArchive" class="menu-only choice" data-mode="" data-label="archive.org's player">▣</button>
+    <button id="cBack" class="menu-only choice" data-label="Back">‹</button>
     <button id="pSize" title="Change screen size" data-label="Screen size">⤢</button>
     <button id="pStar" aria-pressed="false" title="Favorite" data-label="Favorite">☆</button>
     <button id="pRestart" class="menu-only" title="Start over" data-label="Start over">↺</button>
@@ -757,7 +764,8 @@ async function startGame(d, meta, mode) {
   ['dpad', 'btns', 'kb'].forEach((id) => $(id).classList.remove('show'));
   $('pKb').hidden = true;
   const system = consoleSystem(meta);
-  $('pTouch').hidden = !system && (!isDos(meta) || !meta.emulator_start);
+  // Consoles only offer a way back to the controller from archive.org's player; DOS games get the full chooser.
+  $('pTouch').hidden = system ? Boolean(mode) : (!isDos(meta) || !meta.emulator_start);
   // The controller already sizes the picture to fit, so the screen-size button has nothing to do there.
   $('pSize').hidden = Boolean(mode && system);
   showTouchMode(mode);
@@ -791,7 +799,12 @@ async function startGame(d, meta, mode) {
   layoutFrame();
 }
 
+const CONTROL_NAMES = { tap: 'Tap the screen', pad: 'Gamepad', '': "archive.org's player" };
+
 function showTouchMode(mode) {
+  const consoleGame = touch.meta && consoleSystem(touch.meta);
+  $('pTouch').dataset.label = consoleGame ? 'Turn on the controller' : `Controls: ${CONTROL_NAMES[mode || '']}`;
+  document.querySelectorAll('#playerBar .choice[data-mode]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === (mode || ''))));
   $('pTouch').setAttribute('aria-pressed', Boolean(mode));
   $('pTouch').textContent = mode === 'tap' ? '👆' : '🎮';
   $('pTouch').title = mode === 'tap' ? 'Tap mode: tap the game to click' : mode === 'pad' ? 'Controller mode' : 'Touch controls off';
@@ -817,7 +830,13 @@ function cycleTouch() {
     return;
   }
   const now = touch.on ? touch.mode : '';
-  const next = TOUCH_MODES[(TOUCH_MODES.indexOf(now) + 1) % TOUCH_MODES.length];
+  applyTouch(TOUCH_MODES[(TOUCH_MODES.indexOf(now) + 1) % TOUCH_MODES.length]);
+}
+
+/** Switches a DOS game to the chosen controls: tap and gamepad swap in place, archive.org's player restarts the game. */
+function applyTouch(next) {
+  const now = touch.on ? touch.mode : '';
+  if (next === now) return;
   localStorage.setItem(`touch:${current.identifier}`, next || '0');
   if (next === 'pad') toast(now ? 'Controller: arrows and buttons beside the game' : 'Controller: the game restarts in Retro Shelf\'s player');
   if (next === 'tap') toast('Tap mode: tap the game to click, ⌨︎ for keys');
@@ -898,6 +917,7 @@ window.openConsoleMenu = () => {
   if (w) try { w.menuOpened(); } catch {}
 };
 function closeConsoleMenu(resume = true) {
+  $('player').classList.remove('choosing');
   if (!$('player').classList.contains('menu')) return;
   $('player').classList.remove('menu');
   const w = consoleWindow();
@@ -1245,7 +1265,12 @@ $('pClose').addEventListener('click', () => history.length > 1 && history.state 
 $('pStar').addEventListener('click', () => { if (current) toggleFavorite(current); });
 // Menu items that change the screen close the menu first; Favorite stays open so its new state shows.
 $('pSize').addEventListener('click', () => { closeConsoleMenu(); cycleScreen(); });
-$('pTouch').addEventListener('click', () => { closeConsoleMenu(false); cycleTouch(); });
+$('pTouch').addEventListener('click', () => {
+  if (touch.meta && consoleSystem(touch.meta)) { closeConsoleMenu(false); cycleTouch(); return; }
+  $('player').classList.add('choosing');
+});
+document.querySelectorAll('#playerBar .choice[data-mode]').forEach((b) => b.addEventListener('click', () => { closeConsoleMenu(); applyTouch(b.dataset.mode); }));
+$('cBack').addEventListener('click', () => $('player').classList.remove('choosing'));
 $('pKb').addEventListener('click', () => { closeConsoleMenu(); setKeyboard(true); });
 $('pClear').addEventListener('click', () => { closeConsoleMenu(); const w = gameWindow(); if (w && w.clearField) w.clearField(); });
 ['dpad', 'btns', 'kb'].forEach((id) => bindPad($(id)));
