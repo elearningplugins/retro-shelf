@@ -698,3 +698,11 @@ Street Fighter II was also played from the title through mode select and Player 
 - Guard: with the game's picture changing during typing, "1" was typed and no Enter sent; with the picture unchanged, "12" was typed then Enter; touching the screen before the Enter cancelled it.
 
 **Ratings:** Ease 10 (no reach for Enter after every answer). Not yet played by a person.
+
+## Build 32: Write names, Genesis controller fixed (this commit)
+
+**Change:** a written word is typed as letters, first letter capitalised, with no automatic Enter. A 26-letter model sits beside the digit one: the same network shape, trained on EMNIST letters plus UJI Pen Characters v2 (CC BY 4.0), interim copy after 2 of 4 training passes. A chunk counts as a word when its characters look clearly more like letters than digits on average, so numbers win close calls. The dot of an i or j joins its letter instead of clicking the game. Also fixed: every Genesis game failed to start the controller since the handheld build (the handheld button table was built for all systems); controller games keep the MENU-pill look after the page re-fits.
+
+**Checks** (WebKit): held-out writers 51-60 get 93.2% of single letters right, the right letter is in the top 4 99.4% of the time, digits 98%; numbers stay numbers about 98.5% of the time; "Brian" written with three unseen writers' strokes typed Brian, BNIAN, BRAR; Fix-It Felix Jr. now starts in the controller player.
+
+**Ratings:** Ease 8 (names need a letter or two fixed now and then). Not yet played by a person.

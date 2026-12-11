@@ -93,8 +93,8 @@
 <div id="screen"><div id="game"></div><div id="hint" hidden><div class="play"></div><b>Tap to play</b><button id="startOver" type="button" hidden>Start over</button></div></div>
 <div id="status">Loading the game…</div>
 <div id="pad" hidden></div>
-<script src="audio-unlock.js?v=26"></script>
-<script src="saves.js?v=26"></script>
+<script src="audio-unlock.js?v=27"></script>
+<script src="saves.js?v=27"></script>
 <script>
 const params = new URLSearchParams(location.hash.slice(1));
 const DATA = 'https://cdn.emulatorjs.org/stable/data/';
@@ -255,6 +255,13 @@ function buildDpad() {
   return dpad;
 }
 
+/** Handheld games place their 1-4 buttons by count; built only for them, since other pads have more buttons than this table covers. */
+function handheldSpots() {
+  const layouts = [[[52, 52]], [[18, 90], [116, 44]], [[6, 110], [114, 110], [60, 16]], [[67, 2], [2, 67], [132, 67], [67, 132]]];
+  const labels = Object.keys(system.buttons).slice(0, 4);
+  return Object.fromEntries(labels.map((label, i) => [label, layouts[Math.max(0, labels.length - 1)][i]]));
+}
+
 /** Face buttons share one touch area so a thumb can roll from one button to the next, as on a real pad. */
 function buildFace() {
   const face = el('div', 'zone', '<div class="well"></div>');
@@ -264,8 +271,7 @@ function buildFace() {
     pair: { [Object.keys(system.buttons)[0]]: [18, 90], [Object.keys(system.buttons)[1]]: [116, 44] },
     six: { X: [10, 28], Y: [74, 12], Z: [138, -4], A: [4, 108], B: [68, 92], C: [132, 76] },
     one: { FIRE: [52, 52] },
-    hh: Object.fromEntries(Object.keys(system.buttons).map((label, i, all) => [label, [[[52, 52]], [[18, 90], [116, 44]], [[6, 110], [114, 110], [60, 16]], [[67, 2], [2, 67], [132, 67], [67, 132]]][all.length - 1][i]])),
-  }[system.face];
+  }[system.face] || (system.face === 'hh' ? handheldSpots() : {});
   const buttons = [];
   for (const [label, [left, top]] of Object.entries(spots)) {
     const b = el('div', 'btn', label);

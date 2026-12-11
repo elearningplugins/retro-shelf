@@ -1,6 +1,8 @@
 /** Handwritten digit reader: a small MNIST-trained CNN run in plain JS, plus stroke grouping so multi-digit answers work */
 (function () {
   let net = null;
+  /** Retro Shelf also loads a 26-letter model of the same shape, kept apart from the digit one. */
+  let letterNet = null;
 
   function b64ToInt8(s) {
     const bin = atob(s), out = new Int8Array(bin.length);
@@ -16,10 +18,18 @@
     return out;
   }
 
+  async function loadLetters(url) {
+    const m = await (await fetch(url)).json();
+    const out = {};
+    for (const k in m) out[k] = { w: tensor(m[k]), shape: m[k].shape };
+    letterNet = out;
+  }
+
   async function load(url) {
     const m = await (await fetch(url)).json();
     net = {};
     for (const k in m) net[k] = { w: tensor(m[k]), shape: m[k].shape };
+    window.__digitNet = net;
   }
 
   /** 5x5 convolution with padding 2, then ReLU and 2x2 max-pool; input is padded once so the inner loop has no bounds checks */
@@ -63,7 +73,8 @@
   }
 
   /** Returns class probabilities for a 28x28 Float32Array with ink near 1 on a 0 background */
-  function classify(img) {
+  function classify(img, model) {
+    const net = model || window.__digitNet;
     let x = convReluPool(img, 1, 28, 28, net['c1.weight'], net['c1.bias']);
     x = convReluPool(x, net['c2.weight'].shape[1], 14, 14, net['c2.weight'], net['c2.bias']);
     x = linear(x, net['f1.weight'], net['f1.bias'], true);
@@ -156,5 +167,36 @@
     return { text, value: +text, confidence, digits: groups.length };
   }
 
-  window.Digits = { load, read, classify, rasterize, groupStrokes, ready: () => !!net };
+  /** Reads strokes with both models: per character the digit and letter guesses with their probabilities, plus the letters' runner-up guesses for correcting. */
+  /** Folds dots (the tops of i and j) into the character whose middle is nearest across, instead of reading them as characters of their own. */
+  function joinDots(groups) {
+    const box = (g) => { let t = Infinity, u = -Infinity; for (const s of g.strokes) for (const p of s) { t = Math.min(t, p.y); u = Math.max(u, p.y); } return { t, u }; };
+    const boxes = groups.map(box);
+    const H = Math.max(1, Math.max(...boxes.map((b) => b.u)) - Math.min(...boxes.map((b) => b.t)));
+    const dot = (g, i) => Math.max(g.b - g.a, boxes[i].u - boxes[i].t) < 0.25 * H;
+    const keep = groups.filter((g, i) => !dot(g, i));
+    if (!keep.length) return groups;
+    groups.forEach((g, i) => {
+      if (!dot(g, i)) return;
+      const mid = (g.a + g.b) / 2;
+      const host = keep.reduce((best, k) => (Math.abs((k.a + k.b) / 2 - mid) < Math.abs((best.a + best.b) / 2 - mid) ? k : best));
+      host.strokes.push(...g.strokes); host.a = Math.min(host.a, g.a); host.b = Math.max(host.b, g.b);
+    });
+    return keep;
+  }
+
+  function readBoth(strokes, opt) {
+    if (!net || !letterNet) return null;
+    const groups = joinDots(groupStrokes(strokes, opt));
+    if (!groups.length) return null;
+    return groups.map((g) => {
+      const img = rasterize(g.strokes);
+      const pd = classify(img, net), pl = classify(img, letterNet);
+      let d = 0; for (let i = 1; i < 10; i++) if (pd[i] > pd[d]) d = i;
+      const ranked = pl.map((p, i) => [String.fromCharCode(97 + i), p]).sort((a, b) => b[1] - a[1]);
+      return { digit: String(d), digitP: pd[d], letter: ranked[0][0], letterP: ranked[0][1], alternatives: ranked.slice(1, 4).map((r) => r[0]), a: g.a, b: g.b };
+    });
+  }
+
+  window.Digits = { load, loadLetters, read, readBoth, classify, rasterize, groupStrokes, ready: () => !!net, lettersReady: () => !!letterNet };
 })();

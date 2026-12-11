@@ -564,7 +564,7 @@ let touch = { on: false, console: false, mode: '', meta: null, kbOpen: false, sh
 function isDos(meta) { return /^dosbox/.test((meta && meta.emulator) || ''); }
 
 /** Bumped with each player change, so a phone that cached the old console.html or touch.html loads the new one. */
-const PLAYER_VERSION = '26';
+const PLAYER_VERSION = '27';
 
 /** Consoles console.html runs with Retro Shelf's own controller: archive.org's emulator names, several per console, and the controller each gets. */
 const CONSOLE_SYSTEMS = { snes: 'snes', nes: 'nes', genesis: 'genesis', megadriv: 'genesis', megadrij: 'genesis', sms: 'sms', smsj: 'sms', sg1000: 'sg1000', gamegear: 'gamegear', gba: 'gba', gameboy: 'gb', gbcolor: 'gb', tg16: 'pce', ngpc: 'ngp', lynx: 'lynx', a2600: 'a2600', a7800: 'a7800' };
@@ -878,7 +878,8 @@ function applyTouch(next) {
   else startGame(current, touch.meta, next);
 }
 
-function layoutPlayer() { if (touch.console) { const f = $('frame'); if (f) f.style.cssText = ''; sendInsets(); } else if (touch.on) layoutTouch(); else layoutFrame(); }
+/** Controller games always keep the controller-screen look (MENU pill, no ☰), even if something cleared it while the page was away. */
+function layoutPlayer() { if (touch.console) { $('player').classList.add('menued'); const f = $('frame'); if (f) f.style.cssText = ''; sendInsets(); } else if (touch.on) layoutTouch(); else layoutFrame(); }
 
 /** iPhone browsers can restore the page from their back-forward cache, or finish rotating, with the old layout still in place, so the player re-fits itself a few times as the phone settles. */
 function refitPlayer() {
