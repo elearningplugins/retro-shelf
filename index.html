@@ -81,17 +81,42 @@
   #playerBar #pStar[aria-pressed="true"] { color: var(--accent); }
   #playerBar [hidden] { display: none; }
   #playerBar #pTouch[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-  /* With the console controller, the bar hides and its buttons open from MENU as a list over the paused game. */
-  #player.console #playerBar, #playerBar .menu-only, #menuShade { display: none; }
-  #player.console.menu #menuShade { display: block; position: absolute; inset: 0; z-index: 2; background: rgba(8,7,16,.72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-  #player.console.menu #playerBar { display: flex; flex-direction: column; gap: 10px; position: absolute; z-index: 3; left: 50%; top: 50%; right: auto; transform: translate(-50%, -50%); width: min(300px, 80vw); opacity: 1; }
-  #player.console.menu #playerBar .menu-only { display: flex; }
-  #player.console.menu #playerBar > * { width: 100%; height: 50px; border-radius: 25px; display: flex; align-items: center; gap: 14px; padding: 0 20px; box-sizing: border-box; font: 600 16px -apple-system, BlinkMacSystemFont, sans-serif; background: #8d89a0; color: #fff; box-shadow: 0 3px 0 rgba(0,0,0,.3), inset 0 2px 0 rgba(255,255,255,.3); }
-  #player.console.menu #playerBar > [hidden] { display: none; }
-  #player.console.menu #playerBar > *::after { content: attr(data-label); }
-  #player.console.menu #playerBar #pResume { background: var(--accent); color: var(--accent-ink); }
-  #player.console.menu #playerBar #pStar[aria-pressed="true"]::after { content: "Remove favorite"; }
-  #player.console.menu #playerBar #pTouch { background: #8d89a0; color: #fff; }
+  /* With an on-screen controller (console or DOS pad), the bar hides and its buttons open from MENU as a list over the paused game. */
+  #player.menued #playerBar, #playerBar .menu-only, #menuShade { display: none; }
+  #player.menued.menu #menuShade { display: block; position: absolute; inset: 0; z-index: 2; background: rgba(8,7,16,.72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  #player.menued.menu #playerBar { display: flex; flex-direction: column; gap: 10px; position: absolute; z-index: 3; left: 50%; top: 50%; right: auto; transform: translate(-50%, -50%); width: min(300px, 80vw); opacity: 1; }
+  #player.menued.menu #playerBar .menu-only { display: flex; }
+  #player.menued.menu #playerBar > * { width: 100%; height: 50px; border-radius: 25px; display: flex; align-items: center; gap: 14px; padding: 0 20px; box-sizing: border-box; font: 600 16px -apple-system, BlinkMacSystemFont, sans-serif; background: #8d89a0; color: #fff; box-shadow: 0 3px 0 rgba(0,0,0,.3), inset 0 2px 0 rgba(255,255,255,.3); }
+  #player.menued.menu #playerBar > [hidden] { display: none; }
+  #player.menued.menu #playerBar > *::after { content: attr(data-label); }
+  #player.menued.menu #playerBar #pResume { background: var(--accent); color: var(--accent-ink); }
+  #player.menued.menu #playerBar #pStar[aria-pressed="true"]::after { content: "Remove favorite"; }
+  #player.menued.menu #playerBar #pTouch { background: #8d89a0; color: #fff; }
+  #player.dospad.menu #playerBar #pTouch::after { content: "Change controls"; }
+  #player.dospad.menu #playerBar #pRestart { display: none; }
+  /* DOS pad mode upright: a controller body under the game, drawn like the console pads. */
+  #padBody { position: absolute; left: 0; right: 0; bottom: 0; display: none; background: linear-gradient(#e4e2ea, #cfccd8); border-radius: 28px 28px 0 0; box-shadow: inset 0 2px 0 #f4f3f7, 0 -2px 10px rgba(0,0,0,.5); }
+  #player.dospad.upright #padBody { display: block; }
+  #player.dospad #dpad { gap: 0; grid-template: repeat(3, 60px) / repeat(3, 60px); }
+  #player.dospad #dpad::before { content: ""; grid-area: 2 / 2; background: #2a2833; }
+  #player.dospad #dpad { filter: drop-shadow(0 4px 0 #111); }
+  #player.dospad #dpad button { border: 0; background: #2a2833; color: #6d6883; font-size: 20px; box-shadow: none; border-radius: 0; }
+  #player.dospad #dpad [data-key="Up"] { border-radius: 10px 10px 0 0; } #player.dospad #dpad [data-key="Down"] { border-radius: 0 0 10px 10px; }
+  #player.dospad #dpad [data-key="Left"] { border-radius: 10px 0 0 10px; } #player.dospad #dpad [data-key="Right"] { border-radius: 0 10px 10px 0; }
+  #player.dospad #dpad button.down { background: #3d3a49; color: #b9b3d3; }
+  #player.dospad #btns { grid-template-columns: repeat(2, 64px); grid-auto-rows: 64px; gap: 12px 14px; }
+  #player.dospad #btns button { border: 0; border-radius: 50%; color: rgba(0,0,0,.5); font-size: 22px; font-weight: 800; box-shadow: 0 4px 0 rgba(0,0,0,.3), inset 0 -3px 0 rgba(0,0,0,.15), inset 0 2px 0 rgba(255,255,255,.35); }
+  #player.dospad #btns [data-key="Enter"] { grid-column: span 2; height: 58px; border-radius: 29px; background: #d9302e; color: rgba(255,255,255,.9); font-size: 22px; }
+  #player.dospad #btns [data-key="Y"] { background: #1f9a4c; } #player.dospad #btns [data-key="N"] { background: #2457c5; }
+  #player.dospad #btns [data-key="Space"], #player.dospad #btns [data-key="Esc"] { background: #5d596d; color: #e4e0f5; }
+  #player.dospad #btns button.down { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.3), inset 0 2px 4px rgba(0,0,0,.3); }
+  #player.dospad #btns .kbToggle { display: none; }
+  #player.dospad.sideways #dpad, #player.dospad.sideways #btns { opacity: .8; }
+  #pills { display: none; gap: 26px; }
+  #player.dospad #pills.show { display: flex; }
+  #pills button { display: grid; justify-items: center; gap: 6px; border: 0; background: none; padding: 0; font: italic 700 12px/1 -apple-system, sans-serif; letter-spacing: .06em; color: #5c5872; }
+  #player.dospad.sideways #pills button { color: rgba(255,255,255,.55); }
+  #pills i { display: block; width: 44px; height: 20px; border-radius: 10px; background: #8d89a0; box-shadow: 0 3px 0 rgba(0,0,0,.3), inset 0 2px 0 rgba(255,255,255,.3); }
   .pad { position: absolute; display: none; z-index: 1; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #player.touch .pad.show { display: grid; }
   .pad button { border: 1px solid rgba(255,255,255,.18); background: rgba(40,37,62,.92); color: #fff; border-radius: 14px; font-size: 20px; font-weight: 600; padding: 0; touch-action: none; -webkit-tap-highlight-color: transparent; }
@@ -145,12 +170,13 @@
     <button id="pResume" class="menu-only" title="Back to game" data-label="Back to game">▶</button>
     <button id="pKb" title="Keyboard" hidden>⌨︎</button>
     <button id="pTouch" aria-pressed="false" title="Touch controls" data-label="Use archive.org's player" hidden>🎮</button>
-    <button id="pSize" title="Change screen size">⤢</button>
+    <button id="pSize" title="Change screen size" data-label="Screen size">⤢</button>
     <button id="pStar" aria-pressed="false" title="Favorite" data-label="Favorite">☆</button>
     <button id="pRestart" class="menu-only" title="Start over" data-label="Start over">↺</button>
     <a id="pInfo" href="#" target="_blank" rel="noopener" title="Open on archive.org" data-label="Open on archive.org">ⓘ</a>
     <button id="pClose" title="Back to shelf" data-label="Back to the shelf">✕</button>
   </div>
+  <div id="padBody"></div>
   <div class="pad" id="dpad" aria-label="Arrow keys">
     <button data-key="Up" aria-label="Up">▲</button>
     <button data-key="Left" aria-label="Left">◀</button>
@@ -165,6 +191,7 @@
     <button data-key="Esc" style="font-size:15px">Esc</button>
     <button class="kbToggle" aria-label="Show keyboard">⌨︎</button>
   </div>
+  <div class="pad" id="pills"><button id="pillKb" type="button"><i></i>KEYBOARD</button><button id="pillMenu" type="button"><i></i>MENU</button></div>
   <div class="pad" id="kb" aria-label="Keyboard"></div>
 </div>
 <div class="toast" id="toast"></div>
@@ -561,8 +588,15 @@ function layoutTouch() {
   if (!frame || !touch.on) return;
   const W = $('player').clientWidth;
   const H = $('player').clientHeight;
-  ['dpad', 'btns', 'kb'].forEach((id) => $(id).classList.remove('show'));
+  ['dpad', 'btns', 'kb', 'pills'].forEach((id) => $(id).classList.remove('show'));
   $('pKb').hidden = touch.mode !== 'tap' || touch.kbOpen;
+  // Pad mode looks like the console controller: no bar, a MENU pill, and upright a controller body.
+  const padLook = touch.mode === 'pad' && !touch.kbOpen;
+  $('player').classList.toggle('dospad', padLook);
+  $('player').classList.toggle('menued', padLook);
+  $('player').classList.toggle('upright', H > W);
+  $('player').classList.toggle('sideways', W >= H);
+  if (!padLook) closeConsoleMenu(false);
   if (touch.kbOpen) {
     const K = Math.round(Math.min(340, Math.max(230, H * 0.4)));
     const top = W >= H ? 0 : 60;
@@ -577,21 +611,33 @@ function layoutTouch() {
   }
   const dpad = $('dpad').style;
   const btns = $('btns').style;
+  const pills = $('pills').style;
+  const inset = safeInsets();
   if (W >= H) {
-    const G = Math.max(PAD_COLUMN, (W - (H * 4) / 3) / 2);
-    frame.style.cssText = `inset:auto;left:${G}px;top:0;width:${W - 2 * G}px;height:${H}px;`;
-    dpad.cssText = `left:${(G - 188) / 2}px;bottom:24px;`;
-    btns.cssText = `right:${(G - 120) / 2}px;bottom:24px;`;
+    const G = Math.max(PAD_COLUMN, (W - inset.left - inset.right - (H * 4) / 3) / 2);
+    frame.style.cssText = `inset:auto;left:${inset.left + G}px;top:0;width:${W - inset.left - inset.right - 2 * G}px;height:${H}px;`;
+    const scale = Math.min(1, (H - inset.bottom - 70) / 200);
+    dpad.cssText = `left:${inset.left + (G - 180 * scale) / 2}px;top:24px;transform:scale(${scale});transform-origin:0 0;`;
+    btns.cssText = `right:${inset.right + (G - 142 * scale) / 2}px;top:16px;transform:scale(${scale});transform-origin:100% 0;`;
+    pills.cssText = `right:${inset.right + (G - 140) / 2}px;bottom:${inset.bottom + 12}px;`;
+    $('padBody').style.cssText = '';
   } else {
-    const top = 60;
-    const gameH = Math.min(Math.round((W * 3) / 4), H - top - 260);
+    // The game starts right under the status bar; the controller body fills the rest.
+    const top = inset.top;
+    const gameH = Math.min(Math.round((W * 3) / 4), H - top - 330 - inset.bottom);
     frame.style.cssText = `inset:auto;left:0;top:${top}px;width:${W}px;height:${gameH}px;`;
-    const mid = top + gameH + (H - top - gameH) / 2;
-    dpad.cssText = `left:28px;top:${mid - 100}px;`;
-    btns.cssText = `right:28px;top:${mid - 130}px;`;
+    const bodyTop = top + gameH + 10;
+    $('padBody').style.cssText = `top:${bodyTop}px;`;
+    const usable = H - bodyTop - inset.bottom - 50;
+    const scale = Math.min(1.35, (W - 48) / 340, usable / 230);
+    const mid = bodyTop + usable / 2 + 6;
+    dpad.cssText = `left:${Math.max(18, W * 0.06)}px;top:${mid - 90 * scale}px;transform:scale(${scale});transform-origin:0 0;`;
+    btns.cssText = `right:${Math.max(18, W * 0.06)}px;top:${mid - 112 * scale}px;transform:scale(${scale});transform-origin:100% 0;`;
+    pills.cssText = `left:50%;transform:translateX(-50%);bottom:${inset.bottom + 14}px;`;
   }
   $('dpad').classList.add('show');
   $('btns').classList.add('show');
+  $('pills').classList.add('show');
 }
 
 function setKeyboard(open) {
@@ -651,7 +697,8 @@ async function startGame(d, meta, mode) {
   // The controller already sizes the picture to fit, so the screen-size button has nothing to do there.
   $('pSize').hidden = Boolean(mode && system);
   showTouchMode(mode);
-  $('player').classList.toggle('console', Boolean(mode && system));
+  $('player').classList.toggle('menued', Boolean(mode && system));
+  $('player').classList.remove('dospad');
   closeConsoleMenu(false);
   if (mode && system) {
     touch.console = true;
@@ -832,7 +879,7 @@ function closePlayer(fromHash = false) {
   if (!current) return;
   saveConsole();
   closeConsoleMenu(false);
-  $('player').classList.remove('console');
+  $('player').classList.remove('menued', 'dospad');
   current = null;
   screenOptions = [];
   touch.on = false;
@@ -1102,6 +1149,8 @@ $('q').addEventListener('paste', () => setTimeout(() => {
 $('sort').value = state.sort;
 $('sort').addEventListener('change', () => { state.sort = $('sort').value; localStorage.setItem('sort', state.sort); search(); });
 $('more').addEventListener('click', () => { state.page += 1; search(true); });
+$('pillKb').addEventListener('click', () => setKeyboard(true));
+$('pillMenu').addEventListener('click', () => window.openConsoleMenu());
 $('menuShade').addEventListener('click', () => { if (Date.now() - menuOpenedAt > 400) closeConsoleMenu(); });
 $('pResume').addEventListener('click', () => closeConsoleMenu());
 $('pRestart').addEventListener('click', () => { const w = consoleWindow(); closeConsoleMenu(false); if (w) try { w.startOver(); } catch {} });

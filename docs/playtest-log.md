@@ -49,7 +49,8 @@ It also notes the feelings that matter here:
 | 13. Controller re-fits after rotating while away | `cf32fb5` | 9 | 9 | 9 | 9 |
 | 14. Screen-size button hidden on console games | `b96d3fd` | 9 | 9 | 9 | 9 |
 | 15. Resume, in-game saves, MENU button | `b8d95b8` | 10 | 9 | 9 | 9 |
-| 16. DOS taps land where the finger is; Oregon Trail in tap mode | this commit | 10 | 9 | 9 | 9 |
+| 16. DOS taps land where the finger is; Oregon Trail in tap mode | `d2b2d9d` | 10 | 9 | 9 | 9 |
+| 17. DOS pad drawn like the console controller | this commit | 10 | 9 | 9 | 9 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -467,7 +468,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** Come back 10 (games now pick up where you left off), Fun 9, Ease 9, Fit 9. Not yet played by a person.
 
-## Build 16: DOS taps land where the finger is; Oregon Trail in tap mode (this commit)
+## Build 16: DOS taps land where the finger is; Oregon Trail in tap mode (`d2b2d9d`)
 
 **From the person playing**
 - "every time I try to hit travel the trail on my iphone, it just presses in the very middle of the screen instead of the button that I'm trying to press"
@@ -488,5 +489,19 @@ Street Fighter II was also played from the title through mode select and Player 
 - Oregon Trail and Carmen open in Retro Shelf's DOS player; Super Mario World in the controller player.
 
 **Not covered:** games that read the mouse through the emulator's absolute position rather than movement could now land off; Carmen (keyboard) is unaffected. Report any DOS game whose taps miss.
+
+**Ratings:** unchanged. Not yet played by a person.
+
+## Build 17: DOS pad drawn like the console controller (this commit)
+
+**From the person playing:** "this looks awful in carmen san diego" (upright: plain dark boxes, Retro Shelf's buttons above the game).
+
+**Changes** (DOS games in pad mode, such as Carmen Sandiego)
+- Upright, the game starts under the status bar and a gray controller body fills the rest, as for the consoles.
+- The arrows form one joined d-pad cross. Enter is a red pill; Y green and N blue; Space and Esc gray round keys.
+- KEYBOARD and MENU pills, drawn like START, replace the bar. MENU opens the same list as the consoles: Back to game, Change controls, Screen size, Favorite, Open on archive.org, Back to the shelf.
+- Sideways, the d-pad and keys sit high at the sides with the pills under the keys.
+
+**Checks** (WebKit, iPhone 14 Pro Max, Carmen Sandiego 1985): screenshots upright and sideways; three Enter taps moved the game from the title to "please identify yourself"; MENU lists the six items; KEYBOARD opens the full keyboard with the bar back for closing it.
 
 **Ratings:** unchanged. Not yet played by a person.
