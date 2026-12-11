@@ -866,7 +866,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** Ease 9. Not yet played by a person.
 
-## Build 43: Locks come back on Resume (this commit)
+## Build 43: Locks come back on Resume (`78e7a1a`)
 
 **From the person playing:** "locking a button and then refreshing and hitting resume don't keep the button locked"; then "keep locks on resume".
 
@@ -878,3 +878,33 @@ Street Fighter II was also played from the title through mode select and Player 
 **Checks** (WebKit, iPad mini sideways, Super Mario World): Y locked by hold and swipe up and saved as [1]; after a reload, Resume showed, and tapping it left Y locked, outlined, pressed (1:1) and noted. After another reload, Start over left no locks and none saved.
 
 **Ratings:** Ease 9. Not yet played by a person.
+
+## Build 44: Bigger games sideways, Math Blaster taps, numbers after a name (this commit)
+
+**From the person playing:** "do a thorough review of responsiveness in multiple browsers and sizes for both the web version of the games and the offline or app versions ... keep the game screen as large as possible while keeping the buttons usable"; New Math Blaster Plus "defaults to gamepad. it shouldn't ... when I switched it to touch, touch didn't work at all"; Oregon Trail Deluxe: after writing a name and pressing OK, "anytime I write numbers, it tries to do letters instead".
+
+**Responsive audit:** 12 game types (SNES, NES, Genesis, GBA, Game Gear, PlayStation, two arcade shapes, the menu, and the DOS gamepad, tap and keyboard) at 32 sizes: the 20 browser sizes from the Atlas Rip study plus 12 home-screen app sizes with the notch, status bar and home-indicator margins, in WebKit and Chrome. The before and after grid is in `~/Documents/retro-shelf-study/responsive/`.
+
+**Found:**
+- Sideways, the fixed 200-240 px side columns and the bottom pill row kept the game at 38% of the biggest size that fits on an iPhone SE, 45% in the iPhone 16 app, 52-74% on iPads and 23% in iPad Split View.
+- Pills (38 px), sideways L and R (40 px), the ☰ button (40 px) and the DOS Shift key were under Apple's 44-point minimum.
+- On the DOS gamepad, Shift overlapped KEYBOARD and MENU on phones, and in the iPad app sideways Enter sat under the status bar.
+
+**Change:**
+- Sideways, the game is sized first: as tall as the screen unless the side columns would drop below usable controls (a 130 px d-pad on phones, 160 px on iPads). The pills move under the d-pad and buttons, and each column is centred and scaled to fit.
+- The game shape comes from the system (GBA 3:2, Game Boy and Game Gear 10:9, arcade from the driver).
+- A nearly square window such as iPad Split View takes whichever layout shows the bigger game.
+- Pills, L and R, ☰ and Shift are 44 px or more.
+- The DOS gamepad uses the same column rules, and the button stack is measured, so Shift stays clear of the pills.
+- DOS tap mode keeps the game inside the safe area.
+- Educational DOS games from before 1988 now start in touch mode, not the gamepad.
+- Taps measure each game's mouse once: New Math Blaster Plus moves its cursor half as far as asked, so every tap landed short. The first tap now measures it (ignoring twinkling stars) and remembers it per game. A game with no cursor stops trying after three taps. The move out of the corner waits 80 ms, as the first tap sometimes stayed in the corner.
+- A word ends when you tap (such as OK) or when the game shows a new screen, so numbers written next are read as numbers. Clearly digit-shaped writing also counts as a number mid-word. PLAYER_VERSION 38.
+
+**Checks (WebKit):**
+- Game size sideways, as a share of the best fit: iPhone SE web 38% → 68%, iPhone 16 app 45% → 72%, iPads 52-74% → 57-82%. Upright and desktop stay at 92-100%.
+- No control is off screen, under a system bar or overlapping another anywhere in the SNES, GBA, arcade or DOS gamepad runs. Every console control is 44 px or more; sideways iPhone Shift is 39-43 px.
+- Math Blaster taps at 10%, 50% and 90% across the screen landed there, with a measured scale of 0.5. Oregon Trail Deluxe measured 1, and the 1990 text Oregon Trail (no cursor) none.
+- A 7 written straight after a word: "t" on the same screen, 7 on a new screen.
+
+**Ratings:** Fit 8, Ease 8. Not yet played by a person.

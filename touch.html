@@ -23,8 +23,8 @@
 <div id="dos"></div>
 <div id="status">Loading the game…</div>
 <canvas id="ink"></canvas>
-<script src="audio-unlock.js?v=37"></script>
-<script src="digits.js?v=37"></script>
+<script src="audio-unlock.js?v=38"></script>
+<script src="digits.js?v=38"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/js-dos.js"></script>
 <script>
 const EMULATORS = 'https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/emulators/';
@@ -65,8 +65,8 @@ async function start() {
       if (event !== 'ci-ready') return;
       clearTimeout(timer);
       window.ci = ci;
-      Digits.load('digits-model.json?v=37').catch(() => {});
-      Digits.loadLetters('letters-model.json?v=37').catch(() => {});
+      Digits.load('digits-model.json?v=38').catch(() => {});
+      Digits.loadLetters('letters-model.json?v=38').catch(() => {});
       showInkTip();
       document.getElementById('status').remove();
       report('ready');
@@ -90,20 +90,53 @@ function gamePoint(e) {
 
 /** Many DOS games scale "go to this spot" moves by their own mouse range, so the cursor lands short; instead the cursor is pushed into the top-left corner and moved by the tapped distance in screen pixels, which every game reads one to one. */
 let lastPixel = null;
+/** Mouse distance per screen pixel: some games (New Math Blaster Plus) move the cursor half as far as asked, so the first click measures it once per game. */
+const MOUSE_SCALE_KEY = `mouseScale:${new URLSearchParams(location.hash.slice(1)).get('id')}`;
+let mouseScale = JSON.parse(localStorage.getItem(MOUSE_SCALE_KEY) || 'null');
+let calibrating = null;
+/** A game with no cursor on screen gives no reading; after a few tries it is left at one to one for this visit. */
+let calibrateTries = 0;
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+async function calibrateMouse(ci) {
+  const grab = async () => { try { return await ci.screenshot(); } catch { return null; } };
+  const W = ci.width(), H = ci.height(), dx = Math.round(W / 5), dy = Math.round(H / 4);
+  ci.sendMouseRelativeMotion(-4000, -4000); await pause(150);
+  const a1 = await grab(); await pause(80); const a2 = await grab();
+  ci.sendMouseRelativeMotion(dx, dy); await pause(150);
+  const b = await grab();
+  ci.sendMouseRelativeMotion(-4000, -4000); await pause(60);
+  if (!a1 || !a2 || !b) return null;
+  // Pixels that change with the cursor still, such as twinkling stars, are ignored; the scale whose landing spot changed most wins.
+  const changed = (x, y) => { const i = (y * W + x) * 4; const d = (u, v) => Math.abs(u.data[i] - v.data[i]) + Math.abs(u.data[i + 1] - v.data[i + 1]) + Math.abs(u.data[i + 2] - v.data[i + 2]); return d(a1, a2) < 30 && d(a2, b) > 60; };
+  let best = null, bestCount = 3;
+  for (const sc of [0.5, 1, 2]) {
+    const x0 = Math.round(dx * sc), y0 = Math.round(dy * sc); let count = 0;
+    for (let y = y0 - 1; y < Math.min(H, y0 + 12); y++) for (let x = x0 - 1; x < Math.min(W, x0 + 8); x++) if (x >= 0 && y >= 0 && changed(x, y)) count++;
+    if (count > bestCount) { best = sc; bestCount = count; }
+  }
+  return best;
+}
 function moveTo(ci, at, fromCorner) {
-  const x = Math.round(at[0] * (ci.width() - 1));
-  const y = Math.round(at[1] * (ci.height() - 1));
+  const s = mouseScale || 1;
+  const x = Math.round((at[0] * (ci.width() - 1)) / s);
+  const y = Math.round((at[1] * (ci.height() - 1)) / s);
   // The emulator merges moves sent in the same instant, so the move out of the corner follows a moment later.
-  if (fromCorner || !lastPixel) { ci.sendMouseRelativeMotion(-4000, -4000); setTimeout(() => ci.sendMouseRelativeMotion(x, y), 40); }
+  if (fromCorner || !lastPixel) { ci.sendMouseRelativeMotion(-4000, -4000); setTimeout(() => ci.sendMouseRelativeMotion(x, y), 80); }
   else if (x !== lastPixel[0] || y !== lastPixel[1]) ci.sendMouseRelativeMotion(x - lastPixel[0], y - lastPixel[1]);
   lastPixel = [x, y];
 }
 
 /** Clicks the game at a point: the cursor arrives first, then the button goes down and up, held long enough to register. */
-function clickAt(ci, at) {
+async function clickAt(ci, at) {
+  // A click ends a written word: what follows (OK, then a new screen) is read fresh, numbers included.
+  lastWordAt = 0;
+  if (!mouseScale) {
+    calibrating = calibrating || calibrateMouse(ci).then((sc) => { if (sc) { mouseScale = sc; localStorage.setItem(MOUSE_SCALE_KEY, JSON.stringify(sc)); } else if (++calibrateTries >= 3) mouseScale = 1; calibrating = null; });
+    await calibrating;
+  }
   moveTo(ci, at, true);
-  setTimeout(() => ci.sendMouseButton(0, true), 100);
-  setTimeout(() => ci.sendMouseButton(0, false), 100 + MIN_CLICK_MS);
+  setTimeout(() => ci.sendMouseButton(0, true), 160);
+  setTimeout(() => ci.sendMouseButton(0, false), 160 + MIN_CLICK_MS);
 }
 
 /** Writing numbers: a quick stroke is ink, read by Magic Math's digit reader and typed into the game; a tap still clicks, and press-hold-then-move drags. */
@@ -252,9 +285,15 @@ function isBigX(all) {
   return cross(p.a, p.b, q.a) * cross(p.a, p.b, q.b) < 0 && cross(q.a, q.b, p.a) * cross(q.a, q.b, p.b) < 0;
 }
 
-function readInk() {
+async function readInk() {
   const all = strokes;
   if (!all.length) return;
+  // A word goes on only on the screen it was written on: a new screen (Oregon Trail's store after the name) starts fresh, so numbers read as numbers.
+  if (Date.now() - lastWordAt < LETTER_MODE_MS && wordScreen) {
+    const now = await gameFrame();
+    if (now && changedShare(wordScreen, now) > NEW_SCREEN_SHARE) lastWordAt = 0;
+    if (strokes !== all) return;
+  }
   if (isBigBack(all)) {
     const xs = all.flat().map((p) => p.x), ys = all.flat().map((p) => p.y);
     clearInk();
@@ -285,6 +324,11 @@ function readInk() {
 const WORD_MARGIN = 0.1;
 /** For this long after letters are typed, more writing is read as letters (a name continues), never as a number with an automatic Enter; after it, a new word starts with a capital. */
 const LETTER_MODE_MS = 10000;
+/** How strongly digits must win, in average log odds per character, to read a number while a word is still going. */
+const DIGIT_MARGIN = 1;
+/** Share of the picture that must change after a word for the game to count as on a new screen; typed letters change far less. */
+const NEW_SCREEN_SHARE = 0.25;
+let wordScreen = null;
 let lastWordAt = 0;
 
 function readWord(all) {
@@ -294,6 +338,8 @@ function readWord(all) {
   const margin = chars.reduce((sum, c) => sum + Math.log(c.letterP + 1e-6) - Math.log(c.digitP + 1e-6), 0) / chars.length;
   const continuing = Date.now() - lastWordAt < LETTER_MODE_MS;
   if (!continuing && margin <= WORD_MARGIN) return '';
+  // Even mid-word, writing that is clearly digits is a number, since names rarely hold any.
+  if (continuing && margin < -DIGIT_MARGIN) return '';
   // Deciding word or number uses the plain split, so a written 01 is not swallowed into an a; spelling the word joins stems to their letters.
   let word = Digits.readLetters(all) || chars.map((c) => c.letter).join('');
   if (!continuing) word = word[0].toUpperCase() + word.slice(1);
@@ -310,6 +356,7 @@ function typeWord(word) {
     setTimeout(() => { if (capital) ci.sendKeyEvent(340, true); ci.sendKeyEvent(code, true); }, i * KEY_GAP_MS);
     setTimeout(() => { ci.sendKeyEvent(code, false); if (capital) ci.sendKeyEvent(340, false); lastWordAt = Date.now(); }, i * KEY_GAP_MS + KEY_HOLD_MS);
   });
+  setTimeout(async () => { wordScreen = await gameFrame(); }, word.length * KEY_GAP_MS + 300);
 }
 
 /** First time in a game's tap mode, a tip says numbers can be written. */

@@ -60,8 +60,8 @@
   .landscape #face .well { display: none; }
   #face .btn { width: 66px; height: 66px; }
 
-  .small { position: absolute; display: flex; gap: 26px; }
-  .small .pill { display: grid; justify-items: center; gap: 6px; font: italic 700 12px/1 -apple-system, sans-serif; letter-spacing: .06em; color: #5c5872; }
+  .small { position: absolute; display: flex; gap: 16px; }
+  .small .pill { display: grid; justify-items: center; gap: 6px; min-width: 56px; padding: 4px 0 2px; box-sizing: border-box; font: italic 700 12px/1 -apple-system, sans-serif; letter-spacing: .06em; color: #5c5872; }
   .landscape .small .pill { color: rgba(255,255,255,.55); }
   .small .pill i { display: block; width: 44px; height: 20px; border-radius: 10px; background: #8d89a0; box-shadow: 0 3px 0 rgba(0,0,0,.3), inset 0 2px 0 rgba(255,255,255,.3); }
   .small .pill.down i { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.3); }
@@ -89,7 +89,7 @@
   .portrait[data-system="gba"] .shoulder { background: linear-gradient(#7569c0, #4f449a); color: #d9d4f5; }
   .portrait[data-system="gba"] .small .pill { color: #d9d4f5; }
   .portrait[data-system="pce"] #pad { background: linear-gradient(#f2f2f0, #d8d8d4); }
-  .landscape .shoulder { opacity: .7; width: 140px; height: 40px; font-size: 22px; }
+  .landscape .shoulder { opacity: .7; width: 140px; height: 44px; font-size: 22px; }
   .shoulder.down { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.35); }
 </style>
 </head>
@@ -97,8 +97,8 @@
 <div id="screen"><div id="game"></div><div id="hint" hidden><div class="play"></div><b>Tap to play</b><button id="startOver" type="button" hidden>Start over</button></div></div>
 <div id="status">Loading the game…</div>
 <div id="pad" hidden></div>
-<script src="audio-unlock.js?v=37"></script>
-<script src="saves.js?v=37"></script>
+<script src="audio-unlock.js?v=38"></script>
+<script src="saves.js?v=38"></script>
 <script>
 // Every sound context and WebGL canvas the emulator makes is remembered, so leaving the game can release them at once instead of whenever Safari collects the removed page.
 const audioContexts = [];
@@ -463,10 +463,29 @@ window.relayout = () => layout();
 window.addEventListener('pageshow', () => [0, 200, 600].forEach((t) => setTimeout(layout, t)));
 
 /** Portrait puts the controller under the game; landscape leaves the game in the middle with the controls at its sides, all inside the safe margins. */
+/** Picture shapes by system, for sizing the game; MAME games give their own from the driver's resolution. */
+const ASPECTS = { gba: 3 / 2, gb: 10 / 9, gamegear: 10 / 9, ngp: 20 / 19, lynx: 160 / 102 };
+function gameAspect() {
+  const canvas = system.mame && document.getElementById('canvas');
+  return (canvas && Number(canvas.dataset.aspect)) || ASPECTS[params.get('system')] || 4 / 3;
+}
+/** The smallest the controls get sideways: a 130 px d-pad and 48 px buttons on phones, a 160 px d-pad on iPads, where thumbs sit farther apart. */
+function minPadScale(W, H) { return Math.min(W, H) >= 600 ? 0.9 : 0.72; }
+/** Height the upright controller takes, from the bottom of the screen. */
+function portraitPadHeight(H, iB) { return Math.round(Math.min(H * 0.46, Math.max(330, H * 0.4)) + iB); }
+
 function layout() {
   const W = innerWidth;
   const H = innerHeight;
-  const portrait = H > W;
+  const { top: iT, right: iR, bottom: iB, left: iL, bar } = insets;
+  const aspect = gameAspect();
+  // Sideways the game is as tall as the screen unless that would squeeze the side columns below usable controls; then it narrows.
+  const minSide = 200 * minPadScale(W, H) + 12;
+  const sideGameW = Math.max(0, Math.min((H - iT - iB) * aspect, W - iL - iR - 2 * minSide));
+  // Upright the game is as wide as the screen above the controller; a nearly square window (iPad Split View) takes whichever layout shows the bigger game.
+  const uprightGameH = H - portraitPadHeight(H, iB) - Math.max(iT, bar) - (system.shoulders ? 22 : 4);
+  const uprightGameW = Math.min(W, uprightGameH * aspect);
+  const portrait = H > W || uprightGameW > sideGameW;
   document.body.className = portrait ? 'portrait' : 'landscape';
   document.body.dataset.system = params.get('system');
   const screen = document.getElementById('screen').style;
@@ -476,9 +495,8 @@ function layout() {
   const small = pad.querySelector('.small');
   const shoulders = [...pad.querySelectorAll('.shoulder')];
   if (!dpad) return;
-  const { top: iT, right: iR, bottom: iB, left: iL, bar } = insets;
   if (portrait) {
-    const padH = Math.round(Math.min(H * 0.46, Math.max(330, H * 0.4)) + iB);
+    const padH = portraitPadHeight(H, iB);
     pad.style.cssText = `height:${padH}px;--inset-bottom:${iB}px;`;
     // The game starts below the status bar and Retro Shelf's buttons, and ends above the controller.
     const gameTop = Math.max(iT, bar);
@@ -489,22 +507,43 @@ function layout() {
     dpad.style.cssText = `left:${Math.max(16, W * 0.06)}px;top:${mid - 90 * scale}px;transform:scale(${scale});transform-origin:0 0;`;
     face.style.cssText = `right:${Math.max(16, W * 0.05)}px;top:${mid - 100 * scale}px;transform:scale(${scale});transform-origin:100% 0;`;
     small.style.cssText = `left:50%;transform:translateX(-50%);bottom:${iB + 14}px;`;
+    [...small.children].forEach((p) => { p.style.cssText = ''; });
     shoulders.forEach((s) => { s.style.cssText = ''; });
   } else {
     pad.style.cssText = '';
-    const side = Math.min(240, Math.max(200, (W - iL - iR - (H * 4) / 3) / 2));
-    screen.cssText = `top:${iT}px;bottom:${iB + 46}px;height:auto;left:${iL + side}px;right:${iR + side}px;`;
-    // L and R sit below Retro Shelf's button bar, and the d-pad and buttons fit the space under them.
-    const highestShoulder = Math.max(iT + 10, bar + 6);
-    const highest = system.shoulders ? highestShoulder + 56 : Math.max(iT + 16, bar);
-    const scale = Math.max(0.55, Math.min(1.2, (H - iB - highest - 16) / 210, (side - 8) / 200));
-    // The d-pad and buttons are centred top to bottom on each side (on a phone they fill the height anyway), with L and R just above them.
-    const top = Math.max(highest, (H - iB - 210 * scale) / 2);
-    const shoulderTop = system.shoulders ? top - 56 : highestShoulder;
-    dpad.style.cssText = `left:${iL + (side - 180 * scale) / 2}px;top:${top + 10}px;transform:scale(${scale});transform-origin:0 0;`;
+    const gameH = sideGameW / aspect;
+    const side = (W - iL - iR - sideGameW) / 2;
+    screen.cssText = `top:${iT + (H - iT - iB - gameH) / 2}px;height:${gameH}px;left:${iL + side}px;right:${iR + side}px;`;
+    // Each side column holds, top to bottom: L or R, the d-pad or buttons, then its share of the small pills, all centred top to bottom.
+    const pills = [...small.children];
+    const leftPills = pills.filter((p) => /^(L|SELECT|COIN|MODE|OPT 1)/.test(p.textContent.trim()));
+    const rightPills = pills.filter((p) => !leftPills.includes(p));
+    if (!leftPills.length && rightPills.length > 1) leftPills.push(rightPills.shift());
+    const colW = side - 12;
+    const rowsFor = (group) => { let rows = 1; let x = 0; for (const p of group) { const w = Math.max(56, p.offsetWidth); if (x && x + w > colW) { rows += 1; x = 0; } x += w + 8; } return rows; };
+    const pillRows = Math.max(rowsFor(leftPills), rowsFor(rightPills));
+    const shoulderH = system.shoulders ? 56 : 0;
+    const pillH = pillRows * 50 + 8;
+    const colH = H - iT - iB - 16;
+    const scale = Math.max(0.55, Math.min(1.3, colW / 200, (colH - shoulderH - pillH) / 200));
+    const blockTop = iT + 8 + Math.max(0, (colH - shoulderH - 200 * scale - pillH) / 2);
+    const top = blockTop + shoulderH;
+    dpad.style.cssText = `left:${iL + (side - 180 * scale) / 2}px;top:${top + 10 * scale}px;transform:scale(${scale});transform-origin:0 0;`;
     face.style.cssText = `right:${iR + (side - 200 * scale) / 2}px;top:${top}px;transform:scale(${scale});transform-origin:100% 0;`;
-    small.style.cssText = `left:50%;transform:translateX(-50%);bottom:${iB + 6}px;`;
-    shoulders.forEach((s) => { s.style.cssText = `top:${shoulderTop}px;${s.id === 'shL' ? `left:${iL + 14}px` : `right:${iR + 14}px`};`; });
+    small.style.cssText = `left:0;right:0;top:0;bottom:0;pointer-events:none;`;
+    const place = (group, colLeft) => {
+      let x = 0; let row = 0; const rows = [[]];
+      for (const p of group) { const w = Math.max(56, p.offsetWidth); if (x && x + w > colW) { row += 1; rows[row] = []; x = 0; } rows[row].push([p, w]); x += w + 8; }
+      rows.forEach((items, r) => {
+        const total = items.reduce((t, [, w]) => t + w + 8, -8);
+        let at = colLeft + (side - total) / 2;
+        for (const [p, w] of items) { p.style.cssText = `position:absolute;left:${at}px;top:${top + 200 * scale + 12 + r * 50}px;width:${w}px;pointer-events:auto;`; at += w + 8; }
+      });
+    };
+    place(leftPills, iL);
+    place(rightPills, W - iR - side);
+    const shoulderW = Math.min(140, side - 16);
+    shoulders.forEach((s) => { s.style.cssText = `top:${blockTop}px;width:${shoulderW}px;${s.id === 'shL' ? `left:${iL + (side - shoulderW) / 2}px` : `right:${iR + (side - shoulderW) / 2}px`};`; });
   }
   fitMame();
 }

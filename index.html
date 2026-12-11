@@ -77,7 +77,7 @@
   #player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   #playerBar { position: absolute; top: calc(env(safe-area-inset-top) + 8px); right: calc(env(safe-area-inset-right) + 8px); z-index: 2; display: flex; gap: 6px; opacity: .35; transition: opacity .2s; }
   #playerBar:hover, #playerBar:focus-within, #playerBar.awake { opacity: 1; }
-  #playerBar button, #playerBar a { width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(30,28,48,.9); color: #fff; font-size: 18px; display: grid; place-items: center; text-decoration: none; }
+  #playerBar button, #playerBar a { width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(30,28,48,.9); color: #fff; font-size: 18px; display: grid; place-items: center; text-decoration: none; }
   #playerBar #pStar[aria-pressed="true"] { color: var(--accent); }
   #playerBar [hidden] { display: none; }
   #playerBar #pTouch[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
@@ -117,14 +117,14 @@
   #player.dospad #btns [data-key="Y"] { background: #1f9a4c; } #player.dospad #btns [data-key="N"] { background: #2457c5; }
   #player.dospad #btns [data-key="Space"], #player.dospad #btns [data-key="Esc"] { background: #5d596d; color: #e4e0f5; }
   /* Shift on the pad is held like the arrows (Prince of Persia grabs ledges with it), unlike the keyboard's one-shot Shift. */
-  #player.dospad #btns [data-key="HoldShift"] { grid-column: span 2; height: 44px; align-self: center; border-radius: 22px; background: #5d596d; color: #e4e0f5; }
+  #player.dospad #btns [data-key="HoldShift"] { grid-column: span 2; height: 52px; align-self: center; border-radius: 22px; background: #5d596d; color: #e4e0f5; }
   #btns [data-key="HoldShift"] { grid-column: span 2; }
   #player.dospad #btns button.down { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.3), inset 0 2px 4px rgba(0,0,0,.3); }
   #player.dospad #btns .kbToggle { display: none; }
   #player.dospad.sideways #dpad, #player.dospad.sideways #btns { opacity: .8; }
-  #pills { display: none; gap: 26px; }
+  #pills { display: none; gap: 16px; }
   #player.dospad #pills.show { display: flex; }
-  #pills button { display: grid; justify-items: center; gap: 6px; border: 0; background: none; padding: 0; font: italic 700 12px/1 -apple-system, sans-serif; letter-spacing: .06em; color: #5c5872; }
+  #pills button { display: grid; justify-items: center; gap: 6px; border: 0; background: none; padding: 4px 0 2px; min-width: 56px; box-sizing: border-box; font: italic 700 12px/1 -apple-system, sans-serif; letter-spacing: .06em; color: #5c5872; }
   #player.dospad.sideways #pills button { color: rgba(255,255,255,.55); }
   #pills i { display: block; width: 44px; height: 20px; border-radius: 10px; background: #8d89a0; box-shadow: 0 3px 0 rgba(0,0,0,.3), inset 0 2px 0 rgba(255,255,255,.3); }
   .pad { position: absolute; display: none; z-index: 1; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -540,9 +540,10 @@ function controlsFromLabels(meta) {
     found = values.map((v) => map[v]).find(Boolean) || '';
     if (found) break;
   }
-  // Before about 1988 few DOS games used a mouse, so a game the labels call tap-friendly is still played with keys.
+  // Before about 1988 few DOS games used a mouse, so a game the labels call tap-friendly is still played with keys, except educational games, where answers are written or typed.
   const year = Number(String(meta.year || meta.date || '').slice(0, 4));
-  if (found === 'tap' && year && year < 1988) return 'pad';
+  const educational = [].concat(meta.mobygames_genre || []).join(',').toLowerCase().includes('educational');
+  if (found === 'tap' && year && year < 1988 && !educational) return 'pad';
   return found;
 }
 /** Touch control styles, in the order 🎮 cycles through them; '' is archive.org's own player. */
@@ -573,7 +574,7 @@ let touch = { on: false, console: false, mode: '', meta: null, kbOpen: false, sh
 function isDos(meta) { return /^dosbox/.test((meta && meta.emulator) || ''); }
 
 /** Bumped with each player change, so a phone that cached the old console.html or touch.html loads the new one. */
-const PLAYER_VERSION = '37';
+const PLAYER_VERSION = '38';
 
 /** Consoles console.html runs with Retro Shelf's own controller: archive.org's emulator names, several per console, and the controller each gets. */
 const CONSOLE_SYSTEMS = { snes: 'snes', nes: 'nes', genesis: 'genesis', megadriv: 'genesis', megadrij: 'genesis', sms: 'sms', smsj: 'sms', sg1000: 'sg1000', gamegear: 'gamegear', gba: 'gba', gameboy: 'gb', gbcolor: 'gb', tg16: 'pce', ngpc: 'ngp', lynx: 'lynx', a2600: 'a2600', a7800: 'a7800', psx: 'psx' };
@@ -663,8 +664,6 @@ function buildKeyboard() {
   }
 }
 
-/** Width of each side column in landscape: the 188px d-pad plus a margin. */
-const PAD_COLUMN = 204;
 
 /** Places the game and its controls: side columns when wide, a strip below when tall, the keyboard under the game when open. */
 function layoutTouch() {
@@ -692,7 +691,9 @@ function layoutTouch() {
     return;
   }
   if (touch.mode === 'tap') {
-    frame.style.cssText = '';
+    // The game fills the screen inside the safe margins, so its edges never sit under the notch, camera or home indicator.
+    const edge = safeInsets();
+    frame.style.cssText = `inset:auto;left:${edge.left}px;top:${edge.top}px;width:${W - edge.left - edge.right}px;height:${H - edge.top - edge.bottom}px;`;
     return;
   }
   const dpad = $('dpad').style;
@@ -700,30 +701,49 @@ function layoutTouch() {
   const pills = $('pills').style;
   const inset = safeInsets();
   if (W >= H) {
-    const G = Math.max(PAD_COLUMN, (W - inset.left - inset.right - (H * 4) / 3) / 2);
-    frame.style.cssText = `inset:auto;left:${inset.left + G}px;top:0;width:${W - inset.left - inset.right - 2 * G}px;height:${H}px;`;
-    const scale = Math.min(1, (H - inset.bottom - 70) / 200);
-    dpad.cssText = `left:${inset.left + (G - 180 * scale) / 2}px;top:24px;transform:scale(${scale});transform-origin:0 0;`;
-    btns.cssText = `right:${inset.right + (G - 142 * scale) / 2}px;top:16px;transform:scale(${scale});transform-origin:100% 0;`;
-    // The three pills are wider than one side strip, so they split like Select and Start: WRITE and KEYBOARD under the d-pad, MENU under the buttons.
-    pills.cssText = `left:${inset.left}px;right:${inset.right}px;bottom:${inset.bottom + 12}px;height:40px;`;
-    $('pillWrite').style.cssText = `position:absolute;left:${G / 2 - 76}px;bottom:0;`;
-    $('pillKb').style.cssText = `position:absolute;left:${G / 2 + 6}px;bottom:0;`;
-    $('pillMenu').style.cssText = `position:absolute;right:${G / 2 - 30}px;bottom:0;`;
+    // The game is as tall as the screen unless that would squeeze the side columns below usable controls (a 130 px d-pad on phones, 160 px on iPads); then it narrows.
+    const minScale = Math.min(W, H) >= 600 ? 0.9 : 0.75;
+    const G = Math.max(180 * minScale + 12, (W - inset.left - inset.right - ((H - inset.top - inset.bottom) * 4) / 3) / 2);
+    const gameW = W - inset.left - inset.right - 2 * G;
+    const gameH = Math.min(H - inset.top - inset.bottom, (gameW * 3) / 4);
+    frame.style.cssText = `inset:auto;left:${inset.left + G}px;top:${inset.top + (H - inset.top - inset.bottom - gameH) / 2}px;width:${gameW}px;height:${gameH}px;`;
+    // Each column is centred top to bottom: the d-pad with WRITE and KEYBOARD under it, the button stack with MENU under it; sizes are measured unscaled.
+    $('dpad').classList.add('show');
+    $('btns').classList.add('show');
+    const stackH = $('btns').offsetHeight || 290;
+    const stackW = $('btns').offsetWidth || 142;
+    const padW = $('dpad').offsetWidth || 180;
+    const colH = H - inset.top - inset.bottom - 16;
+    const scale = Math.max(0.55, Math.min(1.25, (G - 12) / Math.max(padW, stackW), (colH - 58) / stackH));
+    const blockTop = inset.top + 8 + Math.max(0, (colH - stackH * scale - 58) / 2);
+    const pillTop = blockTop + stackH * scale + 12;
+    dpad.cssText = `left:${inset.left + (G - padW * scale) / 2}px;top:${blockTop + ((stackH - padW) / 2) * scale}px;transform:scale(${scale});transform-origin:0 0;`;
+    btns.cssText = `right:${inset.right + (G - stackW * scale) / 2}px;top:${blockTop}px;transform:scale(${scale});transform-origin:100% 0;`;
+    pills.cssText = 'left:0;top:0;width:100%;height:100%;pointer-events:none;';
+    const writeW = $('pillWrite').offsetWidth || 56;
+    const kbW = $('pillKb').offsetWidth || 74;
+    const menuW = $('pillMenu').offsetWidth || 56;
+    const pairLeft = inset.left + (G - writeW - 8 - kbW) / 2;
+    $('pillWrite').style.cssText = `position:absolute;left:${pairLeft}px;top:${pillTop}px;pointer-events:auto;`;
+    $('pillKb').style.cssText = `position:absolute;left:${pairLeft + writeW + 8}px;top:${pillTop}px;pointer-events:auto;`;
+    $('pillMenu').style.cssText = `position:absolute;right:${inset.right + (G - menuW) / 2}px;top:${pillTop}px;pointer-events:auto;`;
     $('padBody').style.cssText = '';
   } else {
     // The game starts right under the status bar; the controller body fills the rest.
     const top = inset.top;
+    // The game is as wide as the screen; the controller below keeps at least 330 px, enough for the button stack and the pills.
     const gameH = Math.min(Math.round((W * 3) / 4), H - top - 330 - inset.bottom);
     frame.style.cssText = `inset:auto;left:0;top:${top}px;width:${W}px;height:${gameH}px;`;
     const bodyTop = top + gameH + 10;
     $('padBody').style.cssText = `top:${bodyTop}px;`;
-    const usable = H - bodyTop - inset.bottom - 50;
-    // The button column (Enter, Y/N, Space/Esc, Shift) is about 270px tall before scaling, so it sets the scale.
-    const scale = Math.min(1.35, (W - 48) / 340, usable / 280);
-    const mid = bodyTop + usable / 2 + 6;
+    // The button column (Enter, Y/N, Space/Esc, Shift) sets the scale: it fits between the top of the controller body and the pills, measured unscaled.
+    $('btns').classList.add('show');
+    const stackH = $('btns').offsetHeight || 290;
+    const usable = H - inset.bottom - 66 - (bodyTop + 12);
+    const scale = Math.min(1.35, (W - 48) / 340, usable / stackH);
+    const mid = bodyTop + 12 + usable / 2;
     dpad.cssText = `left:${Math.max(18, W * 0.06)}px;top:${mid - 90 * scale}px;transform:scale(${scale});transform-origin:0 0;`;
-    btns.cssText = `right:${Math.max(18, W * 0.06)}px;top:${mid - 135 * scale}px;transform:scale(${scale});transform-origin:100% 0;`;
+    btns.cssText = `right:${Math.max(18, W * 0.06)}px;top:${mid - (stackH / 2) * scale}px;transform:scale(${scale});transform-origin:100% 0;`;
     pills.cssText = `left:50%;transform:translateX(-50%);bottom:${inset.bottom + 14}px;`;
     ['pillWrite', 'pillKb', 'pillMenu'].forEach((id) => { $(id).style.cssText = ''; });
   }
