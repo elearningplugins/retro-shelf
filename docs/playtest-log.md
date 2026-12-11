@@ -43,7 +43,7 @@ It also notes the feelings that matter here:
 | 7. Browse archive.org's collections; Flash removed | `34c37c6` | 9 | 8 | 9 | 9 |
 | 8. Only playable games and collections | `dbb964e` | 9 | 8 | 9 | 9 |
 | 9. Console controller; Lighthouse speed fixes | `e841e0c` | 9 | 9 | 9 | 9 |
-| 10. Sound on iPhone | this commit | 9 | 9 | 9 | 9 |
+| 10. Sound on iPhone; controller game no longer frozen | this commit | 9 | 9 | 9 | 9 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -328,7 +328,7 @@ Controller, in WebKit at iPhone 14 Pro Max and iPad Pro 11 sizes (an emulated de
 - Delight: tapping a console game now gives a controller instead of a picture you can't touch.
 - Risk: sound on iPhone starts on the first press of a controller button; if a game stays silent, that's where to look.
 
-## Build 10: Sound on iPhone (this commit)
+## Build 10: Sound on iPhone; controller game no longer frozen (this commit)
 
 **From the person playing**
 - "on my iphone, I don't hear any sound"
@@ -347,5 +347,9 @@ Controller, in WebKit at iPhone 14 Pro Max and iPad Pro 11 sizes (an emulated de
 - Super Mario World (EmulatorJS) and Carmen Sandiego (js-dos) still start. The fix finds each one's audio and sets the page to playback.
 - Headless WebKit doesn't enforce iPhone's sound rules, so only a real iPhone can confirm sound. Check with the silent switch both on and off.
 
+- Then: "when I use the controller on iphone, the super mario game on snes doesn't work. if I turn off the gamepad, the game works". EmulatorJS waits for sound before drawing the next frame, so with sound locked, as on a real iPhone, the game froze. The headless test missed it because that browser starts sound right away.
+- Reproduced by making the test browser follow iPhone's rules: sound starts suspended and resumes only during a lifted finger, click or key press. Build 9 (`e841e0c`) stayed on frame 4 before and after tapping Start. This build runs after one tap, frames 51 → 168 in 2 s.
+- A "Tap anywhere to start" hint now shows over the game until sound is running. Tapping the picture, not only the controller, starts it: frames 67 → 155 in 1.5 s, and the hint goes away.
+
 **Ratings**
-- Unchanged at 9 / 9 / 9 / 9 until sound is heard on the phone. Silent games would cut Fun.
+- Fun stays 9 if this holds on the phone. Build 9 on an iPhone was 2 for SNES, a frozen screen, so this fix is what the controller depends on.
