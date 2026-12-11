@@ -814,7 +814,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** Fit 9, Ease 9. Not yet played by a person.
 
-## Build 40: Arcade games get the controller (this commit)
+## Build 40: Arcade games get the controller (`c342b41`)
 
 **From the person playing:** "why not support other console games, playstation and arcade ones?"
 
@@ -826,5 +826,24 @@ Street Fighter II was also played from the title through mode select and Player 
 - Williams machines (Joust, Defender) stop at "Factory settings restored" on a first start, so they get an ADVANCE pill (MAME's F2) and a note saying when to tap it. PLAYER_VERSION 34.
 
 **Checks** (WebKit, iPhone 14 Pro Max sideways): the Console Living Room's arcade games The Simpsons, 1943 and Ghosts'n Goblins start and play after COIN, START and button 1. Metal Slug loads the Neo Geo BIOS and reaches Mission 1. Joust plays after ADVANCE.
+
+**Ratings:** Come back 8, Fun 8. Not yet played by a person.
+
+## Build 41: PlayStation gets the controller (this commit)
+
+**From the person playing:** "why not support other console games, playstation and arcade ones?" and "keep going on arcade and playstation".
+
+**Change:**
+- PlayStation games (archive.org's `psx` items, one .chd disc each) run on EmulatorJS's PCSX ReARMed core. No BIOS file is needed: the core's built-in stand-in starts the discs tested.
+- The controller has △ □ ○ ✕ in PlayStation colours, L1 and R1 at the sides, and L2, R2, SELECT and START along the bottom.
+- A disc is 100 to 700 MB, so PlayStation gets 10 minutes to download and start instead of 1, and the loading message shows the download's progress.
+- EmulatorJS keeps a downloaded disc on the device (under 1 GB), but every archive.org PlayStation disc is named playstationdisc.chd, so only the most recent one stays; the message says so. PLAYER_VERSION 35.
+
+**Checks** (WebKit, iPhone 14 Pro Max sideways, the Console Living Room's three PlayStation games in its top 20):
+- Pepsiman (114 MB): started in 74 s, opening movie then the game, 57.7 emulated fps.
+- Crash Team Racing (318 MB): started in 180 s, reached its race intro, 56.8 fps.
+- JoJo's Bizarre Adventure (426 MB): started in 221 s, title screen, 57.5 fps.
+- START, ✕ and R1 reached all three games. The progress message counted from 1% to 97%.
+- Untested: whether an iPhone or iPad keeps a 300-400 MB disc in memory without Safari reloading the tab. That needs a person to try it.
 
 **Ratings:** Come back 8, Fun 8. Not yet played by a person.

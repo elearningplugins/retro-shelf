@@ -97,8 +97,8 @@
 <div id="screen"><div id="game"></div><div id="hint" hidden><div class="play"></div><b>Tap to play</b><button id="startOver" type="button" hidden>Start over</button></div></div>
 <div id="status">Loading the game…</div>
 <div id="pad" hidden></div>
-<script src="audio-unlock.js?v=34"></script>
-<script src="saves.js?v=34"></script>
+<script src="audio-unlock.js?v=35"></script>
+<script src="saves.js?v=35"></script>
 <script>
 // Every sound context and WebGL canvas the emulator makes is remembered, so leaving the game can release them at once instead of whenever Safari collects the removed page.
 const audioContexts = [];
@@ -127,9 +127,11 @@ const SYSTEMS = {
   handheld: { mame: true, face: 'hh', buttons: {}, small: {} },
   // Arcade games run on archive.org's MAME builds like the handhelds; their button count comes from Retro Shelf's table of MAME's machine list.
   arcade: { mame: true, arcade: true, face: 'hh', buttons: {}, small: {} },
+  // PlayStation: EmulatorJS's PCSX ReARMed core with its built-in BIOS stand-in; L2 and R2 ride with SELECT and START, since the sides have room for one shoulder each.
+  psx: { core: 'psx', face: 'psx', buttons: { '△': 9, '□': 1, '○': 8, '✕': 0 }, shoulders: { L1: 10, R1: 11 }, small: { L2: 12, R2: 13, SELECT: 2, START: 3 } },
   a7800: { core: 'atari7800', face: 'pair', buttons: { 1: 0, 2: 8 }, small: { SELECT: 2, PAUSE: 3, RESET: 9 } },
 };
-const COLORS = { X: '#2457c5', Y: '#1f9a4c', A: '#d9302e', B: '#f2c418', FIRE: '#d9302e', C: '#d9302e', 1: '#3a3746', 2: '#3a3746' };
+const COLORS = { '△': '#1f9a7c', '○': '#d9302e', '✕': '#2f6fd6', '□': '#d6589a', X: '#2457c5', Y: '#1f9a4c', A: '#d9302e', B: '#f2c418', FIRE: '#d9302e', C: '#d9302e', 1: '#3a3746', 2: '#3a3746' };
 const DIRS = { up: 4, down: 5, left: 6, right: 7 };
 /** Shortest press the game sees: a tap shorter than a frame or two can fall between the emulator's reads. */
 const MIN_PRESS_MS = 60;
@@ -342,6 +344,7 @@ function buildFace() {
     six: { X: [10, 28], Y: [74, 12], Z: [138, -4], A: [4, 108], B: [68, 92], C: [132, 76] },
     one: { FIRE: [52, 52] },
     three: { A: [4, 92], B: [68, 70], C: [132, 48] },
+    psx: { '△': [67, 2], '□': [2, 67], '○': [132, 67], '✕': [67, 132] },
   }[system.face] || (system.face === 'hh' ? handheldSpots() : {});
   const buttons = [];
   for (const [label, [left, top]] of Object.entries(spots)) {
@@ -427,7 +430,7 @@ function buildPad() {
   pad.appendChild(small);
   for (const [label, index] of Object.entries(system.shoulders || {})) {
     const s = el('div', 'shoulder', label);
-    s.id = label === 'L' ? 'shL' : 'shR';
+    s.id = label.startsWith('L') ? 'shL' : 'shR';
     pad.appendChild(bindButton(s, index));
   }
   pad.hidden = false;
@@ -712,7 +715,15 @@ async function start() {
     // Each game gets its own name, because the emulator names the game's save file after it.
     rom = new File([await res.arrayBuffer()], `${id.replace(/[^\w.-]/g, '_')}${system.romName.slice(4)}`);
   }
-  const timer = setTimeout(() => fail('timed out'), 60000);
+  // A PlayStation disc is 100 to 700 MB, so it gets 10 minutes to download and start instead of 1.
+  const timer = setTimeout(() => fail('timed out'), system.core === 'psx' ? 600000 : 60000);
+  // EmulatorJS writes its download progress ("Download Game Data 45%") into its own small text; the loading message repeats the percentage where it can be read.
+  const progress = setInterval(() => {
+    const status = document.getElementById('status');
+    const pct = ((document.querySelector('.ejs_loading_text') || {}).textContent || '').match(/(\d+)%/);
+    if (!status) { clearInterval(progress); return; }
+    if (pct) status.textContent = `Downloading the game: ${pct[1]}%${system.core === 'psx' ? '. A PlayStation disc is big, so this can take a few minutes. The last PlayStation game you played stays saved on this device, so it starts quickly next time.' : ''}`;
+  }, 500);
   window.EJS_player = '#game';
   window.EJS_core = system.core;
   window.EJS_gameUrl = rom;
