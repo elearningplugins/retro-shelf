@@ -51,7 +51,8 @@ It also notes the feelings that matter here:
 | 15. Resume, in-game saves, MENU button | `b8d95b8` | 10 | 9 | 9 | 9 |
 | 16. DOS taps land where the finger is; Oregon Trail in tap mode | `d2b2d9d` | 10 | 9 | 9 | 9 |
 | 17. DOS pad drawn like the console controller | `973547d` | 10 | 9 | 9 | 9 |
-| 18. Handheld player for LCD games | this commit | 10 | 9 | 9 | 9 |
+| 18. Handheld player for LCD games | `531c603` | 10 | 9 | 9 | 9 |
+| 19. Write numbers on the screen in DOS games | this commit | 10 | 10 | 9 | 9 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -507,7 +508,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** unchanged. Not yet played by a person.
 
-## Build 18: Handheld player for LCD games (this commit)
+## Build 18: Handheld player for LCD games (`531c603`)
 
 **From the person playing:** "figure out how to add gamepad support for … Sonic the Hedgehog (Handheld)", then "yes, build the handheld player".
 
@@ -530,3 +531,20 @@ Street Fighter II was also played from the title through mode select and Player 
 **Not covered:** no resume for handhelds (their MAME build has no save states here); games with number-pad controls (Mattel World Championship Baseball) only get the keys the parser understands.
 
 **Ratings:** unchanged. Not yet played by a person.
+
+## Build 19: Write numbers on the screen in DOS games (this commit)
+
+**From the person playing:** "when I'm in a game like oregon trail deluxe [the general store's Buy column], is there anyway I could just write directly on the screen a number like 10 and have it automatically input it similar to what we did in the magic math repo"
+
+**Changes**
+- Magic Math's on-device digit reader (`digits.js`, an MNIST-trained network with stroke grouping for multi-digit numbers, weights in `digits-model.json`) is copied in and loads once the DOS game is ready.
+- In Retro Shelf's DOS player, a finger or pencil now has three gestures. A tap clicks, as before. A quick stroke is ink, drawn in the accent purple; 0.8 seconds after the last stroke the number is read, typed into the game key by key, and shown in a badge ("Try writing it again" when unsure). Press, hold, then move drags with the button down. A real mouse clicks and drags as before.
+- A one-time tip says numbers can be written.
+
+**Checks** (WebKit, iPhone 14 Pro Max)
+- Oregon Trail: strokes for "1" and "0" read as "10" and sent the keys 1 and 0; a plain tap still sent one click.
+- Carmen Sandiego: at "please identify yourself", writing "10" typed 10 into the game's prompt.
+
+**Not covered:** only digits are read (no letters or decimal points). Games that need a quick drag now see ink instead; press and hold first to drag.
+
+**Ratings:** Come back 10, Fun 10 (filling in Oregon Trail's store by writing is quicker than the keyboard), Ease 9, Fit 9. Not yet played by a person.

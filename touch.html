@@ -13,12 +13,18 @@
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   #dos { position: absolute; inset: 0; }
   #status { position: absolute; inset: 0; display: grid; place-items: center; color: #a19cb8; font: 16px -apple-system, BlinkMacSystemFont, sans-serif; text-align: center; padding: 20px; }
+  #ink { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+  #inkBadge { position: fixed; z-index: 6; padding: 6px 16px; border-radius: 22px; background: rgba(124,92,255,.95); color: #fff; font: 800 30px -apple-system, sans-serif; pointer-events: none; transform: translate(-50%, -110%); transition: opacity .3s; }
+  #inkBadge.miss { background: rgba(60,56,80,.95); font-size: 18px; }
+  #inkTip { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 18px); transform: translateX(-50%); z-index: 6; padding: 10px 16px; border-radius: 12px; background: rgba(20,18,30,.9); color: #fff; font: 15px -apple-system, sans-serif; pointer-events: none; transition: opacity .4s; }
 </style>
 </head>
 <body>
 <div id="dos"></div>
 <div id="status">Loading the game…</div>
+<canvas id="ink"></canvas>
 <script src="audio-unlock.js"></script>
+<script src="digits.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/js-dos.js"></script>
 <script>
 const EMULATORS = 'https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/emulators/';
@@ -59,6 +65,8 @@ async function start() {
       if (event !== 'ci-ready') return;
       clearTimeout(timer);
       window.ci = ci;
+      Digits.load('digits-model.json').catch(() => {});
+      showInkTip();
       document.getElementById('status').remove();
       report('ready');
     },
@@ -90,6 +98,91 @@ function moveTo(ci, at, fromCorner) {
   lastPixel = [x, y];
 }
 
+/** Clicks the game at a point: the cursor arrives first, then the button goes down and up, held long enough to register. */
+function clickAt(ci, at) {
+  moveTo(ci, at, true);
+  setTimeout(() => ci.sendMouseButton(0, true), 100);
+  setTimeout(() => ci.sendMouseButton(0, false), 100 + MIN_CLICK_MS);
+}
+
+/** Writing numbers: a quick stroke is ink, read by Magic Math's digit reader and typed into the game; a tap still clicks, and press-hold-then-move drags. */
+const INK_MOVE_PX = 10;
+const HOLD_TO_DRAG_MS = 450;
+const READ_AFTER_MS = 800;
+let gesture = null;
+let strokes = [];
+let readTimer = 0;
+const ink = document.getElementById('ink');
+const inkCtx = ink.getContext('2d');
+function sizeInk() {
+  const r = devicePixelRatio || 1;
+  ink.width = innerWidth * r;
+  ink.height = innerHeight * r;
+  inkCtx.setTransform(r, 0, 0, r, 0, 0);
+}
+addEventListener('resize', sizeInk);
+sizeInk();
+function drawStroke(points) {
+  inkCtx.strokeStyle = 'rgba(124,92,255,.95)';
+  inkCtx.lineWidth = 7;
+  inkCtx.lineCap = 'round';
+  inkCtx.lineJoin = 'round';
+  inkCtx.beginPath();
+  points.forEach((p, i) => (i ? inkCtx.lineTo(p.x, p.y) : inkCtx.moveTo(p.x, p.y)));
+  inkCtx.stroke();
+}
+function clearInk() {
+  strokes = [];
+  inkCtx.clearRect(0, 0, innerWidth, innerHeight);
+}
+
+/** Types a number's digits into the game, one key at a time. */
+function typeDigits(text) {
+  const ci = window.ci;
+  [...text].forEach((d, i) => {
+    setTimeout(() => ci.sendKeyEvent(48 + Number(d), true), i * 90);
+    setTimeout(() => ci.sendKeyEvent(48 + Number(d), false), i * 90 + 50);
+  });
+}
+
+function badge(text, x, y, miss) {
+  const b = document.createElement('div');
+  b.id = 'inkBadge';
+  if (miss) b.className = 'miss';
+  b.textContent = text;
+  b.style.left = `${x}px`;
+  b.style.top = `${y}px`;
+  document.body.appendChild(b);
+  setTimeout(() => { b.style.opacity = '0'; }, 900);
+  setTimeout(() => b.remove(), 1300);
+}
+
+function readInk() {
+  const all = strokes;
+  if (!all.length) return;
+  const xs = all.flat().map((p) => p.x);
+  const ys = all.flat().map((p) => p.y);
+  const x = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const y = Math.min(...ys);
+  const r = window.Digits && Digits.ready() ? Digits.read(all) : null;
+  clearInk();
+  if (r && r.confidence >= 0.45) { typeDigits(r.text); badge(r.text, x, y, false); }
+  else badge(window.Digits && Digits.ready() ? 'Try writing it again' : 'Getting ready…', x, y, true);
+}
+
+/** First time in a game's tap mode, a tip says numbers can be written. */
+function showInkTip() {
+  const key = 'inkTipSeen';
+  if (localStorage.getItem(key)) return;
+  localStorage.setItem(key, '1');
+  const tip = document.createElement('div');
+  tip.id = 'inkTip';
+  tip.textContent = 'Tip: write a number on the screen to type it';
+  document.body.appendChild(tip);
+  setTimeout(() => { tip.style.opacity = '0'; }, 4500);
+  setTimeout(() => tip.remove(), 5000);
+}
+
 /** Retro Shelf sends taps and clicks on the picture to the game itself, holding each press long enough to register. */
 function onPointer(e) {
   e.stopImmediatePropagation();
@@ -97,18 +190,46 @@ function onPointer(e) {
   const ci = window.ci;
   const at = gamePoint(e);
   if (!ci || !at) return;
+  // A real mouse clicks and drags as before; fingers and pencils can also write.
+  if (e.pointerType === 'mouse') { mousePointer(e, ci, at); return; }
+  if (e.type === 'pointerdown') {
+    if (gesture) return;
+    clearTimeout(readTimer);
+    gesture = { id: e.pointerId, mode: 'pending', x: e.clientX, y: e.clientY, points: [{ x: e.clientX, y: e.clientY }] };
+    gesture.timer = setTimeout(() => {
+      if (!gesture || gesture.mode !== 'pending') return;
+      gesture.mode = 'drag';
+      moveTo(ci, at, true);
+      setTimeout(() => ci.sendMouseButton(0, true), 100);
+    }, HOLD_TO_DRAG_MS);
+    return;
+  }
+  if (!gesture || e.pointerId !== gesture.id) return;
+  if (e.type === 'pointermove') {
+    if (gesture.mode === 'pending' && Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) > INK_MOVE_PX) { gesture.mode = 'ink'; clearTimeout(gesture.timer); }
+    if (gesture.mode === 'ink') { gesture.points.push({ x: e.clientX, y: e.clientY }); drawStroke(gesture.points.slice(-2)); }
+    else if (gesture.mode === 'drag') moveTo(ci, at, false);
+    return;
+  }
+  clearTimeout(gesture.timer);
+  const g = gesture;
+  gesture = null;
+  if (g.mode === 'pending') clickAt(ci, at);
+  else if (g.mode === 'drag') { moveTo(ci, at, false); setTimeout(() => ci.sendMouseButton(0, false), MIN_CLICK_MS); }
+  else if (g.mode === 'ink' && e.type === 'pointerup') { strokes.push(g.points); readTimer = setTimeout(readInk, READ_AFTER_MS); }
+}
+
+/** Mouse: press clicks where it points and dragging holds the button, as on a PC. */
+function mousePointer(e, ci, at) {
   if (e.type === 'pointerdown') {
     if (pressedButton >= 0) return;
     pressedButton = e.button === 2 ? 1 : 0;
-    pressedAt = Date.now();
+    pressedAt = Date.now() + 100;
     moveTo(ci, at, true);
-    // The press waits a moment so the game sees the cursor arrive before the button goes down.
     const button = pressedButton;
     setTimeout(() => ci.sendMouseButton(button, true), 100);
-    pressedAt += 100;
-  } else if (e.type === 'pointermove') {
-    if (pressedButton >= 0 || e.pointerType === 'mouse') moveTo(ci, at, false);
-  } else if (pressedButton >= 0) {
+  } else if (e.type === 'pointermove') moveTo(ci, at, false);
+  else if (pressedButton >= 0) {
     const button = pressedButton;
     pressedButton = -1;
     moveTo(ci, at, false);

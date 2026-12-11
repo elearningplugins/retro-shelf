@@ -40,6 +40,7 @@ Then open http://localhost:8000.
 
 ## Limits
 
+- **Write numbers:** in DOS touch modes, writing a number on the screen types it into the game (Oregon Trail's store, Carmen's prompts). The handwriting reader is Magic Math's (`digits.js`, weights in `digits-model.json`), run on the device. A tap still clicks, and press-hold-then-move drags.
 - Touch controls cover DOS games and the consoles above; ColecoVision, Atari 5200 (keypads) and PlayStation (needs a BIOS) still use archive.org's player. Other platforms, such as the C64, Amiga, Apple II and arcade, run in archive.org's own emulator inside a cross-origin frame, so this app can't add touch controls or an on-screen keyboard to them, and they need a hardware keyboard on iPad.
 - If EmulatorJS can't start a console game, Retro Shelf switches to archive.org's player.
 - Some DOS games may not start in touch mode, such as CD-ROM games or ones with unusual setups. If js-dos can't start a game, Retro Shelf switches to archive.org's player.
