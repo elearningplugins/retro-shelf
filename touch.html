@@ -23,8 +23,8 @@
 <div id="dos"></div>
 <div id="status">Loading the game…</div>
 <canvas id="ink"></canvas>
-<script src="audio-unlock.js?v=29"></script>
-<script src="digits.js?v=29"></script>
+<script src="audio-unlock.js?v=30"></script>
+<script src="digits.js?v=30"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/js-dos.js"></script>
 <script>
 const EMULATORS = 'https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/emulators/';
@@ -65,8 +65,8 @@ async function start() {
       if (event !== 'ci-ready') return;
       clearTimeout(timer);
       window.ci = ci;
-      Digits.load('digits-model.json?v=29').catch(() => {});
-      Digits.loadLetters('letters-model.json?v=29').catch(() => {});
+      Digits.load('digits-model.json?v=30').catch(() => {});
+      Digits.loadLetters('letters-model.json?v=30').catch(() => {});
       showInkTip();
       document.getElementById('status').remove();
       report('ready');
@@ -210,6 +210,29 @@ function clearField() {
 }
 window.clearField = clearField;
 
+/** A big "<": one stroke whose two fairly straight arms meet at a sharp point on the left, at least a fifth of the game's height tall. */
+function isBigBack(all) {
+  if (all.length !== 1 || all[0].length < 6) return false;
+  const s = all[0];
+  const canvas = document.querySelector('#dos canvas');
+  const minSpan = canvas ? canvas.getBoundingClientRect().height * 0.2 : 90;
+  let k = 0;
+  for (let i = 1; i < s.length; i++) if (s[i].x < s[k].x) k = i;
+  if (k < s.length * 0.2 || k > s.length * 0.8) return false;
+  const a = s[0], c = s[k], b = s[s.length - 1];
+  const path = (from, to) => { let d = 0; for (let i = from + 1; i <= to; i++) d += Math.hypot(s[i].x - s[i - 1].x, s[i].y - s[i - 1].y); return d; };
+  const straight = (from, to) => path(from, to) / Math.max(1, Math.hypot(s[to].x - s[from].x, s[to].y - s[from].y)) < 1.2;
+  const span = Math.abs(b.y - a.y);
+  const angle = Math.abs(Math.atan2(a.y - c.y, a.x - c.x) - Math.atan2(b.y - c.y, b.x - c.x)) * 180 / Math.PI;
+  return span >= minSpan && a.x - c.x > span * 0.3 && b.x - c.x > span * 0.3 && straight(0, k) && straight(k, s.length - 1) && angle < 110;
+}
+
+/** Deletes the last character typed into the game's text box. */
+function backspace() {
+  window.ci.sendKeyEvent(259, true);
+  setTimeout(() => window.ci.sendKeyEvent(259, false), KEY_HOLD_MS);
+}
+
 /** A big X: two long, nearly straight strokes that slope opposite ways, cross, and span at least a quarter of the game's height. */
 function isBigX(all) {
   if (all.length !== 2) return false;
@@ -232,6 +255,13 @@ function isBigX(all) {
 function readInk() {
   const all = strokes;
   if (!all.length) return;
+  if (isBigBack(all)) {
+    const xs = all.flat().map((p) => p.x), ys = all.flat().map((p) => p.y);
+    clearInk();
+    backspace();
+    badge('Deleted one', (Math.min(...xs) + Math.max(...xs)) / 2, Math.min(...ys), true);
+    return;
+  }
   if (isBigX(all)) {
     const xs = all.flat().map((p) => p.x), ys = all.flat().map((p) => p.y);
     clearInk();
@@ -253,8 +283,8 @@ function readInk() {
 
 /** A chunk is a word when its characters look clearly more like letters than digits on average; numbers win close calls, since games ask for them far more often. */
 const WORD_MARGIN = 0.1;
-/** A word written after this long a pause starts a new name, so its first letter is a capital. */
-const NEW_WORD_MS = 4000;
+/** For this long after letters are typed, more writing is read as letters (a name continues), never as a number with an automatic Enter; after it, a new word starts with a capital. */
+const LETTER_MODE_MS = 10000;
 let lastWordAt = 0;
 
 function readWord(all) {
@@ -262,9 +292,10 @@ function readWord(all) {
   const chars = Digits.readBoth(all);
   if (!chars || !chars.length) return '';
   const margin = chars.reduce((sum, c) => sum + Math.log(c.letterP + 1e-6) - Math.log(c.digitP + 1e-6), 0) / chars.length;
-  if (margin <= WORD_MARGIN) return '';
+  const continuing = Date.now() - lastWordAt < LETTER_MODE_MS;
+  if (!continuing && margin <= WORD_MARGIN) return '';
   let word = chars.map((c) => c.letter).join('');
-  if (Date.now() - lastWordAt > NEW_WORD_MS) word = word[0].toUpperCase() + word.slice(1);
+  if (!continuing) word = word[0].toUpperCase() + word.slice(1);
   return word;
 }
 
@@ -287,13 +318,17 @@ function showInkTip() {
   localStorage.setItem(key, '1');
   const tip = document.createElement('div');
   tip.id = 'inkTip';
-  tip.textContent = 'Tip: write a number or a name on the screen to type it; a big X clears it';
+  tip.textContent = 'Tip: write a number or a name on the screen to type it; a big < deletes one, a big X clears it';
   document.body.appendChild(tip);
   setTimeout(() => { tip.style.opacity = '0'; }, 4500);
   setTimeout(() => tip.remove(), 5000);
 }
 
 /** A finger or pencil: a tap clicks, a quick stroke is ink, press-hold-then-move drags. Fed from touch events, which keep coming after Safari cancels a stroke's pointer events a few pixels in. */
+/** How long a tap made while writing letters waits to see if it is an i's dot. */
+const DOT_WAIT_MS = 500;
+let pendingDot = null;
+
 function touchGesture(type, id, point) {
   const ci = window.ci;
   const at = gamePoint(point);
@@ -303,6 +338,8 @@ function touchGesture(type, id, point) {
     clearTimeout(readTimer);
     clearTimeout(submitTimer);
     submitRun++;
+    // Writing goes on, so a waiting tap is kept as a dot until this touch shows whether it is a stroke.
+    if (pendingDot) clearTimeout(pendingDot.timer);
     gesture = { id, mode: 'pending', x: point.clientX, y: point.clientY, points: [{ x: point.clientX, y: point.clientY }] };
     gesture.timer = setTimeout(() => {
       if (!gesture || gesture.mode !== 'pending') return;
@@ -322,11 +359,17 @@ function touchGesture(type, id, point) {
   clearTimeout(gesture.timer);
   const g = gesture;
   gesture = null;
-  // A tap while a word is still being written is the dot of an i or j, not a click.
+  if (pendingDot && g.mode !== 'ink') pendingDot = null;
+  // A tap while a word is still being written is the dot of an i or j, not a click; while writing letters, a tap waits a moment in case a stroke follows.
   if (g.mode === 'pending' && type === 'end' && strokes.length) { strokes.push(g.points); drawStroke(g.points); readTimer = setTimeout(readInk, READ_AFTER_MS); }
+  else if (g.mode === 'pending' && type === 'end' && Date.now() - lastWordAt < LETTER_MODE_MS) { const dot = g.points; drawStroke(dot); pendingDot = { points: dot, timer: setTimeout(() => { pendingDot = null; clearInk(); clickAt(ci, at); }, DOT_WAIT_MS) }; }
   else if (g.mode === 'pending' && type === 'end') clickAt(ci, at);
   else if (g.mode === 'drag') { moveTo(ci, at, false); setTimeout(() => ci.sendMouseButton(0, false), MIN_CLICK_MS); }
-  else if (g.mode === 'ink') { strokes.push(g.points); readTimer = setTimeout(readInk, READ_AFTER_MS); }
+  else if (g.mode === 'ink') {
+    if (pendingDot) { clearTimeout(pendingDot.timer); strokes.push(pendingDot.points); pendingDot = null; }
+    strokes.push(g.points);
+    readTimer = setTimeout(readInk, READ_AFTER_MS);
+  }
 }
 
 function onTouch(e) {

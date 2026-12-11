@@ -721,12 +721,27 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** Ease 9 (the 0.6 s hold to lock has to be learned; the note says how). Not yet played by a person.
 
-## Build 34: Lock with hold and swipe up (this commit)
+## Build 34: Lock with hold and swipe up (`70149f6`)
 
 **From the person playing:** "other buttons are getting locked too easily it's gotta be a hold and swipe up".
 
 **Change:** a plain 0.6 s hold no longer locks. Locking (and unlocking) is: hold a face or shoulder button at least 0.3 s, then slide the finger at least 60 px mostly straight up. While that slide is under way the button stays pressed, so a running Mario doesn't stumble. Rolling the thumb between buttons and quick flicks never lock. PLAYER_VERSION 29.
 
 **Checks** (WebKit, iPhone 14 Pro Max, Super Mario World, inputs sent to the emulator): hold Y 1 s → press, release, no lock; quick flick up → press, release, no lock; hold 0.4 s + swipe up → Y held throughout and locked; tap while locked → let go, held again; hold + swipe up again → unlocked; L locks the same way and a plain hold on a locked L only lets go a moment.
+
+**Ratings:** Ease 9. Not yet played by a person.
+
+## Build 35: Names stay names; a big < deletes one (this commit)
+
+**From the person playing:** in Oregon Trail Deluxe's name screen, "any time I write an i, it thinks it's a letter 1 and then it goes to the other people in your wagon ... if I'm writing letters, it should know that I'm most likely going to continue writing letters"; then "if I write a big < left arrow, it should delete the last number or letter".
+
+**Cause:** an i written as its own chunk reads closer to a 1 than to a letter, numbers win close calls, and a number gets the automatic Enter, which moved to the next name.
+
+**Change:**
+- For 10 seconds after letters are typed, anything written is read as letters and never auto-submitted; the capital goes only on the first letter after that gap.
+- While writing letters, a tap waits half a second: if a stroke follows it is an i's dot, otherwise it clicks.
+- One big "<" stroke (straight arms meeting at a sharp point on the left, at least a fifth of the game's height) presses Backspace once and shows "Deleted one"; a rounded c or a small < is still read as writing. The tip mentions it. PLAYER_VERSION 30.
+
+**Checks** (WebKit, iPhone 14 Pro Max sideways, Math Blaster's name box, held-out writers' real strokes): "Br", pause, "i", pause, "an" typed Brian with no Enter for writer 57 (writers 53 and 60 still lose a letter to the half-trained model); a 1 written 11 s later went in as a number with Enter; a dot-first i typed i; a big < left "Br" from "Bri"; a round c and a small < were not taken as deletes.
 
 **Ratings:** Ease 9. Not yet played by a person.
