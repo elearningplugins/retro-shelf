@@ -573,13 +573,29 @@ let touch = { on: false, console: false, mode: '', meta: null, kbOpen: false, sh
 function isDos(meta) { return /^dosbox/.test((meta && meta.emulator) || ''); }
 
 /** Bumped with each player change, so a phone that cached the old console.html or touch.html loads the new one. */
-const PLAYER_VERSION = '33';
+const PLAYER_VERSION = '34';
 
 /** Consoles console.html runs with Retro Shelf's own controller: archive.org's emulator names, several per console, and the controller each gets. */
 const CONSOLE_SYSTEMS = { snes: 'snes', nes: 'nes', genesis: 'genesis', megadriv: 'genesis', megadrij: 'genesis', sms: 'sms', smsj: 'sms', sg1000: 'sg1000', gamegear: 'gamegear', gba: 'gba', gameboy: 'gb', gbcolor: 'gb', tg16: 'pce', ngpc: 'ngp', lynx: 'lynx', a2600: 'a2600', a7800: 'a7800' };
+/** Arcade games' controls from MAME 0.239's machine list (archive.org's arcade build), by driver: [players, buttons, control type, joystick ways]; built by scripts/build-arcade-controls.py. */
+let arcadeControls = null;
+let arcadeLoad = null;
+function loadArcadeControls() {
+  if (!arcadeLoad) arcadeLoad = fetch(`arcade-controls.json?v=${PLAYER_VERSION}`).then((r) => r.json()).then((j) => { arcadeControls = j; }).catch(() => { arcadeControls = {}; });
+  return arcadeLoad;
+}
+/** Arcade controls a d-pad and buttons can stand in for; MAME steers paddles, dials and trackballs with the arrow keys too. Light guns, gambling and mahjong panels stay on archive.org's player. */
+const ARCADE_KINDS = ['joy', 'only_buttons', 'stick', 'paddle', 'dial', 'trackball', 'buttons'];
+function arcadeInfo(meta) {
+  const emulator = String((meta && meta.emulator) || '').toLowerCase();
+  const info = arcadeControls && arcadeControls[emulator];
+  return info && ARCADE_KINDS.includes(info[2]) && info[1] <= 6 && String(meta.emulator_ext || '').toLowerCase() === 'zip' ? info : null;
+}
+
 function consoleSystem(meta) {
   const emulator = String((meta && meta.emulator) || '').toLowerCase();
   if (CONSOLE_SYSTEMS[emulator]) return CONSOLE_SYSTEMS[emulator];
+  if (arcadeInfo(meta)) return 'arcade';
   // Handheld History's LCD games each run on a MAME driver named after the game, which console.html loads from archive.org.
   if (emulator && asList(meta.collection).includes('handheldhistory') && String(meta.emulator_ext || '').toLowerCase() === 'zip') return 'handheld';
   return '';
@@ -816,7 +832,8 @@ async function startGame(d, meta, mode) {
   closeConsoleMenu(false);
   if (mode && system) {
     touch.console = true;
-    mountFrame(`console.html?v=${PLAYER_VERSION}#${new URLSearchParams({ id: d.identifier, system, ext: meta.emulator_ext || '', driver: meta.emulator || '', t: d.title || '' })}`);
+    const arcade = system === 'arcade' ? { buttons: arcadeInfo(meta)[1], kind: arcadeInfo(meta)[2] } : {};
+    mountFrame(`console.html?v=${PLAYER_VERSION}#${new URLSearchParams({ id: d.identifier, system, ext: meta.emulator_ext || '', driver: meta.emulator || '', t: d.title || '', ...arcade })}`);
     $('frame').style.cssText = '';
     $('frame').addEventListener('load', sendInsets);
     return;
@@ -984,6 +1001,8 @@ async function play(d, fromHash = false) {
   if (!fromHash) history.pushState({ play: d.identifier }, '', `#play=${encodeURIComponent(d.identifier)}&t=${encodeURIComponent(d.title)}`);
   goFullscreen();
   const meta = await fetchMeta(d.identifier);
+  // The arcade table is only fetched once a game might need it.
+  if (meta && meta.emulator && !CONSOLE_SYSTEMS[String(meta.emulator).toLowerCase()] && !isDos(meta)) await loadArcadeControls();
   if (current !== d) return;
   if (!meta || isBlocked({ ...meta, identifier: d.identifier }) || isFlash(meta) || meta.mediatype !== 'software' || !meta.emulator) {
     forget(d.identifier);

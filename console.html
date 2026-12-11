@@ -97,8 +97,8 @@
 <div id="screen"><div id="game"></div><div id="hint" hidden><div class="play"></div><b>Tap to play</b><button id="startOver" type="button" hidden>Start over</button></div></div>
 <div id="status">Loading the game…</div>
 <div id="pad" hidden></div>
-<script src="audio-unlock.js?v=33"></script>
-<script src="saves.js?v=33"></script>
+<script src="audio-unlock.js?v=34"></script>
+<script src="saves.js?v=34"></script>
 <script>
 // Every sound context and WebGL canvas the emulator makes is remembered, so leaving the game can release them at once instead of whenever Safari collects the removed page.
 const audioContexts = [];
@@ -125,6 +125,8 @@ const SYSTEMS = {
   a2600: { core: 'atari2600', face: 'one', buttons: { FIRE: 0 }, small: { SELECT: 2, RESET: 3 } },
   // LCD handhelds (Handheld History) run on archive.org's own MAME builds; their buttons come from each item's key list, read at start.
   handheld: { mame: true, face: 'hh', buttons: {}, small: {} },
+  // Arcade games run on archive.org's MAME builds like the handhelds; their button count comes from Retro Shelf's table of MAME's machine list.
+  arcade: { mame: true, arcade: true, face: 'hh', buttons: {}, small: {} },
   a7800: { core: 'atari7800', face: 'pair', buttons: { 1: 0, 2: 8 }, small: { SELECT: 2, PAUSE: 3, RESET: 9 } },
 };
 const COLORS = { X: '#2457c5', Y: '#1f9a4c', A: '#d9302e', B: '#f2c418', FIRE: '#d9302e', C: '#d9302e', 1: '#3a3746', 2: '#3a3746' };
@@ -308,7 +310,23 @@ function buildDpad() {
 }
 
 /** Handheld games place their 1-4 buttons by count; built only for them, since other pads have more buttons than this table covers. */
+/** MAME's default keys for player 1's buttons 1 to 6, then START 1 and COIN 1. */
+const ARCADE_KEYS = [['Control', 'ControlLeft', 17], ['Alt', 'AltLeft', 18], [' ', 'Space', 32], ['Shift', 'ShiftLeft', 16], ['z', 'KeyZ', 90], ['x', 'KeyX', 88]];
+function arcadeControls(count, neoGeo, williams) {
+  const buttons = {};
+  // Neo Geo cabinets print A, B, C and D on their buttons; other games' buttons are numbered.
+  ARCADE_KEYS.slice(0, count).forEach((key, i) => { KEYS[20 + i] = key; buttons[neoGeo ? 'ABCD'[i] || String(i + 1) : String(i + 1)] = 20 + i; });
+  KEYS[30] = ['5', 'Digit5', 53];
+  KEYS[31] = ['1', 'Digit1', 49];
+  // Williams machines (Joust, Defender, Robotron) stop at "Factory settings restored" on a first start until the service ADVANCE button, F2 in MAME, is pressed.
+  if (williams) { KEYS[32] = ['F2', 'F2', 113]; setTimeout(() => lockNote('If it stops at "Factory settings restored", tap ADVANCE'), 9000); }
+  return { buttons, small: williams ? { COIN: 30, START: 31, ADVANCE: 32 } : { COIN: 30, START: 31 } };
+}
+
 function handheldSpots() {
+  const labels0 = Object.keys(system.buttons);
+  // Five or six arcade buttons sit in two rows like a fighting game's panel: 1 to 3 on top, 4 to 6 below.
+  if (labels0.length > 4) { const six = [[10, 28], [74, 12], [138, -4], [4, 108], [68, 92], [132, 76]]; return Object.fromEntries(labels0.map((label, i) => [label, six[i]])); }
   const layouts = [[[52, 52]], [[18, 90], [116, 44]], [[6, 110], [114, 110], [60, 16]], [[67, 2], [2, 67], [132, 67], [67, 132]]];
   const labels = Object.keys(system.buttons).slice(0, 4);
   return Object.fromEntries(labels.map((label, i) => [label, layouts[Math.max(0, labels.length - 1)][i]]));
@@ -631,15 +649,18 @@ async function startHandheld(id) {
     fetch(`${MAME_ENGINE}${encodeURIComponent(driver)}.json`).then((r) => { if (!r.ok) throw new Error('no emulator settings'); return r.json(); }),
     fetch(`https://archive.org/metadata/${encodeURIComponent(id)}`).then((r) => r.json()),
   ]);
-  Object.assign(system, handheldControls([].concat(item.metadata && item.metadata.description || []).join('\n')));
+  const williams = /williams/.test(config.wasmjs_filename) || /williams/.test(String(item.metadata && item.metadata.emulator_keybd));
+  Object.assign(system, system.arcade ? arcadeControls(Number(params.get('buttons')) || 0, /neogeo/.test(config.wasmjs_filename), williams) : handheldControls([].concat(item.metadata && item.metadata.description || []).join('\n')));
   buildPad();
   const zips = (item.files || []).filter((f) => f.source === 'original' && /\.zip$/i.test(f.name));
   const zipFile = zips.find((f) => f.name.toLowerCase() === `${driver}.zip`) || zips[0];
   if (!zipFile) throw new Error('no game file');
-  const [js, wasm, zip] = await Promise.all([
+  // Arcade items also carry the files their game needs from a parent set or a system BIOS (Neo Geo's neogeo.zip), so every zip goes in.
+  const wanted = system.arcade ? zips : [zipFile];
+  const [js, wasm, ...files] = await Promise.all([
     fetchBytes(MAME_ENGINE + config.wasmjs_filename),
     fetchBytes(MAME_ENGINE + config.wasm_filename),
-    fetchBytes(`https://cors.archive.org/cors/${encodeURIComponent(id)}/${zipFile.name.split('/').map(encodeURIComponent).join('/')}`),
+    ...wanted.map((f) => fetchBytes(`https://cors.archive.org/cors/${encodeURIComponent(id)}/${f.name.split('/').map(encodeURIComponent).join('/')}`)),
   ]);
   const [w, h] = config.native_resolution || [640, 480];
   const canvas = document.createElement('canvas');
@@ -657,7 +678,7 @@ async function startHandheld(id) {
     arguments: [driver, '-verbose', '-rompath', 'emulator', '-window', '-nokeepaspect', '-resolution', `${w}x${h}`, ...(config.extra_args || [])],
     preRun: [() => {
       window.Module.FS_createPath('/', 'emulator', true, true);
-      window.Module.FS_createDataFile('/emulator', `${driver}.zip`, zip, true, true);
+      wanted.forEach((f, i) => window.Module.FS_createDataFile('/emulator', f === zipFile ? `${driver}.zip` : f.name.split('/').pop().toLowerCase(), files[i], true, true));
     }],
     print: () => {},
     printErr: () => {},

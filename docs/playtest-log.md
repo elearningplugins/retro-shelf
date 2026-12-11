@@ -795,7 +795,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Bugs found:** none new. Only Doom 2's missing title rule and the PlayStation and arcade gaps above stand out.
 
-## Build 39: iPad layout, three-button Genesis, faster shelf, clean game exits (this commit)
+## Build 39: iPad layout, three-button Genesis, faster shelf, clean game exits (`132df1f`)
 
 **From the person playing** (iPad Air): Super Mario World's controls "aren't centered in the middle of the screen when in landscape ... they're pushed way up"; Sonic Classic Heroes shows X, Y and Z as well as A, B and C; SNES and Genesis performance "was awful"; "are games not unloading properly if you go from one game to another".
 
@@ -813,3 +813,18 @@ Street Fighter II was also played from the title through mode select and Player 
 - Lighthouse (mobile): shelf performance 75 live → 97 locally with this change (largest paint 8.2 s → 2.5 s), accessibility and best practices 100. The game page scores 37, almost all of it EmulatorJS compiling its core at start (about 4 s of main-thread work on a slowed CPU), not play speed.
 
 **Ratings:** Fit 9, Ease 9. Not yet played by a person.
+
+## Build 40: Arcade games get the controller (this commit)
+
+**From the person playing:** "why not support other console games, playstation and arcade ones?"
+
+**Change:**
+- Arcade games run on archive.org's own MAME builds, the way Handheld History's LCD games already did, with Retro Shelf's d-pad, the game's buttons, COIN and START.
+- archive.org's arcade items don't list their buttons publicly, and archive.org's MAME build crashes on `-listxml`. So the counts come from MAME 0.239's published machine list (the version archive.org runs): `arcade-controls.json` covers the 3,254 arcade drivers on archive.org (91 KB, 20 KB compressed) and is only fetched when a game might need it.
+- Light-gun, gambling, mahjong, keypad and twin-stick games stay on archive.org's player. Paddles, dials and trackballs are steered with the d-pad, as MAME does with the arrow keys.
+- Every zip in the item is loaded, so games that need a BIOS (Neo Geo's neogeo.zip) start. Neo Geo buttons read A to D; five or six buttons sit in two rows.
+- Williams machines (Joust, Defender) stop at "Factory settings restored" on a first start, so they get an ADVANCE pill (MAME's F2) and a note saying when to tap it. PLAYER_VERSION 34.
+
+**Checks** (WebKit, iPhone 14 Pro Max sideways): the Console Living Room's arcade games The Simpsons, 1943 and Ghosts'n Goblins start and play after COIN, START and button 1. Metal Slug loads the Neo Geo BIOS and reaches Mission 1. Joust plays after ADVANCE.
+
+**Ratings:** Come back 8, Fun 8. Not yet played by a person.
