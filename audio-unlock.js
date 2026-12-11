@@ -27,6 +27,10 @@
     }
   }
   for (const type of ['touchend', 'pointerup', 'click', 'keydown']) window.addEventListener(type, unlock, { capture: true, passive: true });
+  // Leaving the app (say, for an archive.org page) suspends the sound; coming back tries to resume it straight away.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) unlock(); });
+  window.addEventListener('pageshow', unlock);
+  window.addEventListener('focus', unlock);
   window.unlockAudio = unlock;
   window.audioContexts = contexts;
 })();

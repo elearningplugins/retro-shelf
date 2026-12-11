@@ -44,7 +44,8 @@ It also notes the feelings that matter here:
 | 8. Only playable games and collections | `dbb964e` | 9 | 8 | 9 | 9 |
 | 9. Console controller; Lighthouse speed fixes | `e841e0c` | 9 | 9 | 9 | 9 |
 | 10. Sound on iPhone; controller game no longer frozen | `f79f241` | 9 | 9 | 9 | 9 |
-| 11. Button playtest; 6-button Genesis; more consoles; safe areas; console-style pads | this commit | 9 | 9 | 9 | 9 |
+| 11. Button playtest; 6-button Genesis; more consoles; safe areas; console-style pads | `9b624a4` | 9 | 9 | 9 | 9 |
+| 12. Full speed after coming back; new tap-to-play screen | this commit | 9 | 9 | 9 | 9 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -355,7 +356,7 @@ Controller, in WebKit at iPhone 14 Pro Max and iPad Pro 11 sizes (an emulated de
 **Ratings**
 - Fun stays 9 if this holds on the phone. Build 9 on an iPhone was 2 for SNES, a frozen screen, so this fix is what the controller depends on.
 
-## Build 11: Button playtest; 6-button Genesis; more consoles; safe areas; console-style pads (this commit)
+## Build 11: Button playtest; 6-button Genesis; more consoles; safe areas; console-style pads (`9b624a4`)
 
 **From the person playing**
 - "do a playtest on sega, snes and nes games and make sure the buttons do what they're supposed to do in every game"
@@ -396,3 +397,23 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings**
 - Come back 9, Fun 9, Ease 9, Fit 9. Six-button fighting games and Game Gear games now work. The controller fits the iPhone's shape upright and sideways, and looks like each console's pad.
+
+## Build 12: Full speed after coming back; new tap-to-play screen (this commit)
+
+**From the person playing**
+- "when inside of snes super mario world, I clicked on the internet archive link. when I pressed back, the game slowed down to where it was unplayable"
+- "design a better 'tap anywhere to start' button. it looks bad"
+
+**Cause:** the ⓘ link opens archive.org in a new tab. Leaving suspends the page's sound, and nothing resumed it on return. EmulatorJS times frames to the sound, so the game crawled.
+
+**Changes**
+- Coming back (visibility change, page show, focus) tries to resume the sound at once. If iPhone refuses without a tap, the start screen returns as "Tap to resume", and one tap brings the game back.
+- The start screen now covers only the game picture, dimmed behind it: a round accent-coloured play button, "Tap to play" (or "Tap to resume") and a short caption that sound starts with the tap. It fades in once and has no endless animation, which in Atlas Rip forced full-window redraws.
+
+**Checks** (iPhone sound rules simulated: sound starts suspended and resumes only during a lifted finger, click or key press)
+- First tap: 58 frames/s, start screen gone.
+- After leaving and coming back with the sound suspended: 0 frames/s, "Tap to resume" shown.
+- One tap: 55 frames/s, start screen gone.
+- Screenshots upright (Super Mario World) and sideways (Mortal Kombat): the screen sits on the picture; the controller stays clear and usable.
+
+**Ratings:** unchanged at 9 / 9 / 9 / 9.
