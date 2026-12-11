@@ -56,7 +56,8 @@ It also notes the feelings that matter here:
 | 20. Write or type names and other text | `aef70c7` | 10 | 10 | 10 | 9 |
 | 21. Players load fresh after updates; cancelled strokes still count | `952011d` | 10 | 10 | 10 | 9 |
 | 22. Ink follows the finger through Safari's stroke cancel | `7d8ae8d` | 10 | 10 | 10 | 9 |
-| 23. Typing in the write box stays in the box | this commit | 10 | 10 | 10 | 9 |
+| 23. Typing in the write box stays in the box | `3eef3a9` | 10 | 10 | 10 | 9 |
+| 24. One ☰ menu instead of a row of buttons | this commit | 10 | 10 | 10 | 10 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -596,7 +597,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** unchanged. Not yet played by a person.
 
-## Build 23: Typing in the write box stays in the box (this commit)
+## Build 23: Typing in the write box stays in the box (`3eef3a9`)
 
 **From the person playing:** "when I type into the box, nothing happens in that modal. however, what i typed does show when I click on type and enter"
 
@@ -607,3 +608,13 @@ Street Fighter II was also played from the title through mode select and Player 
 **Checks** (WebKit, iPhone 14 Pro Max, Carmen Sandiego): typing "Brian" with real key presses showed "Brian" in the box with no keys sent to the game; Type + Enter then sent Shift+B, R, I, A, N, Enter and "Brian" appeared at the prompt.
 
 **Ratings:** unchanged. Not yet played by a person.
+
+## Build 24: One ☰ menu instead of a row of buttons (this commit)
+
+**From the person playing:** "can we have a single hamburger menu in the upper right that when clicked, show all of the buttons instead of showing them all across the top like that?" (Oregon Trail sideways: six buttons over the game's Conditions panel).
+
+**Change:** outside the controller screens (which keep their MENU pill), the bar is a single ☰ in the upper right. It opens the same list over the game as MENU: Back to game, Write or type text, Keyboard, Change controls, Screen size, Favorite, Open on archive.org, Back to the shelf, as each game allows. Sideways the list uses two columns. Items that change the screen close the list; Favorite stays open so its new state shows.
+
+**Checks** (WebKit, iPhone 14 Pro Max, Oregon Trail upright and sideways): only ☰ shows; it opens the eight items; Back to game returns to just ☰.
+
+**Ratings:** Fit 10 (nothing covers the game any more). Not yet played by a person.
