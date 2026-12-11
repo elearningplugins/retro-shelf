@@ -53,7 +53,8 @@ It also notes the feelings that matter here:
 | 17. DOS pad drawn like the console controller | `973547d` | 10 | 9 | 9 | 9 |
 | 18. Handheld player for LCD games | `531c603` | 10 | 9 | 9 | 9 |
 | 19. Write numbers on the screen in DOS games | `8c422e6` | 10 | 10 | 9 | 9 |
-| 20. Write or type names and other text | this commit | 10 | 10 | 10 | 9 |
+| 20. Write or type names and other text | `aef70c7` | 10 | 10 | 10 | 9 |
+| 21. Players load fresh after updates; cancelled strokes still count | this commit | 10 | 10 | 10 | 9 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -550,7 +551,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** Come back 10, Fun 10 (filling in Oregon Trail's store by writing is quicker than the keyboard), Ease 9, Fit 9. Not yet played by a person.
 
-## Build 20: Write or type names and other text (this commit)
+## Build 20: Write or type names and other text (`aef70c7`)
 
 **From the person playing:** "does it work for writing names?" (it didn't: the digit reader only knows 0–9), then "yes, build option 1 and push it".
 
@@ -564,3 +565,17 @@ Street Fighter II was also played from the title through mode select and Player 
 **Not covered:** Scribble itself can't run in the test browser; it's Apple's, in any text box on iPad with a Pencil.
 
 **Ratings:** Come back 10, Fun 10, Ease 10 (names no longer need the small on-screen keyboard), Fit 9. Not yet played by a person.
+
+## Build 21: Players load fresh after updates; cancelled strokes still count (this commit)
+
+**From the person playing:** "I'm not seeing that drawing numbers works in oregon trail delux"
+
+**Likely causes and changes**
+- GitHub Pages lets phones keep a page for 10 minutes, and the game's frame (`touch.html`) doesn't reload with the app, so a phone could run the player from before build 19. Player pages and their scripts now load with a version number (`PLAYER_VERSION`, now 21), bumped with each player change.
+- iPhone Safari can end a finger stroke with pointercancel instead of pointerup; such strokes were thrown away. They now count as ink.
+
+**Checks** (WebKit, iPhone 14 Pro Max): Oregon Trail strokes still read "10" and type 1 and 0, and a tap still clicks; Oregon Trail, Carmen and Super Mario World open `touch.html?v=21` and `console.html?v=21`.
+
+**Not covered:** real finger strokes on an iPhone can't be driven in the test browser (Playwright's WebKit only taps), so this needs the person to try again.
+
+**Ratings:** unchanged. Not yet played by a person.

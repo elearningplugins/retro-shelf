@@ -23,8 +23,8 @@
 <div id="dos"></div>
 <div id="status">Loading the game…</div>
 <canvas id="ink"></canvas>
-<script src="audio-unlock.js"></script>
-<script src="digits.js"></script>
+<script src="audio-unlock.js?v=21"></script>
+<script src="digits.js?v=21"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/js-dos.js"></script>
 <script>
 const EMULATORS = 'https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/emulators/';
@@ -65,7 +65,7 @@ async function start() {
       if (event !== 'ci-ready') return;
       clearTimeout(timer);
       window.ci = ci;
-      Digits.load('digits-model.json').catch(() => {});
+      Digits.load('digits-model.json?v=21').catch(() => {});
       showInkTip();
       document.getElementById('status').remove();
       report('ready');
@@ -216,7 +216,8 @@ function onPointer(e) {
   gesture = null;
   if (g.mode === 'pending') clickAt(ci, at);
   else if (g.mode === 'drag') { moveTo(ci, at, false); setTimeout(() => ci.sendMouseButton(0, false), MIN_CLICK_MS); }
-  else if (g.mode === 'ink' && e.type === 'pointerup') { strokes.push(g.points); readTimer = setTimeout(readInk, READ_AFTER_MS); }
+  // iPhone Safari sometimes ends a stroke with pointercancel instead of pointerup; the ink still counts.
+  else if (g.mode === 'ink') { strokes.push(g.points); readTimer = setTimeout(readInk, READ_AFTER_MS); }
 }
 
 /** Mouse: press clicks where it points and dragging holds the button, as on a PC. */

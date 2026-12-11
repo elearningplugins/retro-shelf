@@ -524,6 +524,9 @@ let touch = { on: false, console: false, mode: '', meta: null, kbOpen: false, sh
 
 function isDos(meta) { return /^dosbox/.test((meta && meta.emulator) || ''); }
 
+/** Bumped with each player change, so a phone that cached the old console.html or touch.html loads the new one. */
+const PLAYER_VERSION = '21';
+
 /** Consoles console.html runs with Retro Shelf's own controller: archive.org's emulator names, several per console, and the controller each gets. */
 const CONSOLE_SYSTEMS = { snes: 'snes', nes: 'nes', genesis: 'genesis', megadriv: 'genesis', megadrij: 'genesis', sms: 'sms', smsj: 'sms', sg1000: 'sg1000', gamegear: 'gamegear', gba: 'gba', gameboy: 'gb', gbcolor: 'gb', tg16: 'pce', ngpc: 'ngp', lynx: 'lynx', a2600: 'a2600', a7800: 'a7800' };
 function consoleSystem(meta) {
@@ -756,7 +759,7 @@ async function startGame(d, meta, mode) {
   closeConsoleMenu(false);
   if (mode && system) {
     touch.console = true;
-    mountFrame(`console.html#${new URLSearchParams({ id: d.identifier, system, ext: meta.emulator_ext || '', driver: meta.emulator || '' })}`);
+    mountFrame(`console.html?v=${PLAYER_VERSION}#${new URLSearchParams({ id: d.identifier, system, ext: meta.emulator_ext || '', driver: meta.emulator || '' })}`);
     $('frame').style.cssText = '';
     $('frame').addEventListener('load', sendInsets);
     return;
@@ -769,7 +772,7 @@ async function startGame(d, meta, mode) {
       setTouchMode(mode);
       $('player').classList.add('touch');
       const aspect = localStorage.getItem(`aspect:${d.identifier}`) || '4/3';
-      mountFrame(`touch.html#${new URLSearchParams({ id: d.identifier, zip, start: meta.emulator_start, aspect })}`);
+      mountFrame(`touch.html?v=${PLAYER_VERSION}#${new URLSearchParams({ id: d.identifier, zip, start: meta.emulator_start, aspect })}`);
       buildKeyboard();
       layoutTouch();
       return;
