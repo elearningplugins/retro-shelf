@@ -45,7 +45,8 @@ It also notes the feelings that matter here:
 | 9. Console controller; Lighthouse speed fixes | `e841e0c` | 9 | 9 | 9 | 9 |
 | 10. Sound on iPhone; controller game no longer frozen | `f79f241` | 9 | 9 | 9 | 9 |
 | 11. Button playtest; 6-button Genesis; more consoles; safe areas; console-style pads | `9b624a4` | 9 | 9 | 9 | 9 |
-| 12. Full speed after coming back; new tap-to-play screen | this commit | 9 | 9 | 9 | 9 |
+| 12. Full speed after coming back; new tap-to-play screen | `fdc8088` | 9 | 9 | 9 | 9 |
+| 13. Controller re-fits after rotating while away | this commit | 9 | 9 | 9 | 9 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -398,7 +399,7 @@ Street Fighter II was also played from the title through mode select and Player 
 **Ratings**
 - Come back 9, Fun 9, Ease 9, Fit 9. Six-button fighting games and Game Gear games now work. The controller fits the iPhone's shape upright and sideways, and looks like each console's pad.
 
-## Build 12: Full speed after coming back; new tap-to-play screen (this commit)
+## Build 12: Full speed after coming back; new tap-to-play screen (`fdc8088`)
 
 **From the person playing**
 - "when inside of snes super mario world, I clicked on the internet archive link. when I pressed back, the game slowed down to where it was unplayable"
@@ -415,5 +416,17 @@ Street Fighter II was also played from the title through mode select and Player 
 - After leaving and coming back with the sound suspended: 0 frames/s, "Tap to resume" shown.
 - One tap: 55 frames/s, start screen gone.
 - Screenshots upright (Super Mario World) and sideways (Mortal Kombat): the screen sits on the picture; the controller stays clear and usable.
+
+**Ratings:** unchanged at 9 / 9 / 9 / 9.
+
+## Build 13: Controller re-fits after rotating while away (this commit)
+
+**From the person playing:** "I was playing a game in landscape, clicked on the internet archive button, switched to portrait, pressed back on the browser" and the game came back still laid out sideways, squeezed into the top of the upright screen.
+
+**Cause:** iPhone browsers restore the page from their back-forward cache as it was left, and can skip the resize the page would normally get.
+
+**Change:** on page show, visibility return, orientation change and a portrait/landscape media change, Retro Shelf re-fits the player to the visible screen a few times as the phone settles, re-measures the safe areas, and tells `console.html` to lay itself out again.
+
+**Checks** (WebKit, iPhone 14 Pro Max): sideways 814×380 → rotated upright 430×932 portrait → player forced back to the old 932×430 shape and a restore `pageshow` fired → 430×932 portrait → rotated back sideways 932×430 landscape. Super Mario World kept running throughout.
 
 **Ratings:** unchanged at 9 / 9 / 9 / 9.

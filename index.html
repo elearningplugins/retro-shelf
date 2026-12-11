@@ -698,6 +698,29 @@ function cycleTouch() {
 
 function layoutPlayer() { if (touch.console) { const f = $('frame'); if (f) f.style.cssText = ''; sendInsets(); } else if (touch.on) layoutTouch(); else layoutFrame(); }
 
+/** iPhone browsers can restore the page from their back-forward cache, or finish rotating, with the old layout still in place, so the player re-fits itself a few times as the phone settles. */
+function refitPlayer() {
+  for (const wait of [0, 150, 400, 900]) {
+    setTimeout(() => {
+      const player = $('player');
+      const vv = window.visualViewport;
+      const W = Math.round(vv ? vv.width : innerWidth);
+      const H = Math.round(vv ? vv.height : innerHeight);
+      player.style.width = '';
+      player.style.height = '';
+      // If the fixed player still has the old shape, size it to the visible screen.
+      if (Math.abs(player.clientWidth - W) > 4 || Math.abs(player.clientHeight - H) > 40) { player.style.width = `${W}px`; player.style.height = `${H}px`; }
+      layoutPlayer();
+      const frame = $('frame');
+      try { if (frame && frame.contentWindow && frame.contentWindow.relayout) frame.contentWindow.relayout(); } catch {}
+    }, wait);
+  }
+}
+window.addEventListener('pageshow', refitPlayer);
+window.addEventListener('orientationchange', refitPlayer);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refitPlayer(); });
+if (window.matchMedia) window.matchMedia('(orientation: portrait)').addEventListener('change', refitPlayer);
+
 /** The notch, camera and home-indicator margins, which a framed page can't read for itself. */
 function safeInsets() {
   const probe = document.createElement('div');

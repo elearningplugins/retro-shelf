@@ -278,6 +278,9 @@ function buildPad() {
 /** The iPhone's notch, camera and home-indicator margins, and where Retro Shelf's button bar ends; a framed page isn't told these, so Retro Shelf calls setInsets. */
 let insets = { top: 0, right: 0, bottom: 0, left: 0, bar: 52 };
 window.setInsets = (value) => { insets = { ...insets, ...value }; layout(); };
+/** Retro Shelf calls this after a rotation or a return from another page, when this frame's own resize event may not have come. */
+window.relayout = () => layout();
+window.addEventListener('pageshow', () => [0, 200, 600].forEach((t) => setTimeout(layout, t)));
 
 /** Portrait puts the controller under the game; landscape leaves the game in the middle with the controls at its sides, all inside the safe margins. */
 function layout() {
