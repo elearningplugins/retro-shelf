@@ -57,7 +57,8 @@ It also notes the feelings that matter here:
 | 21. Players load fresh after updates; cancelled strokes still count | `952011d` | 10 | 10 | 10 | 9 |
 | 22. Ink follows the finger through Safari's stroke cancel | `7d8ae8d` | 10 | 10 | 10 | 9 |
 | 23. Typing in the write box stays in the box | `3eef3a9` | 10 | 10 | 10 | 9 |
-| 24. One ☰ menu instead of a row of buttons | this commit | 10 | 10 | 10 | 10 |
+| 24. One ☰ menu instead of a row of buttons | `c450760` | 10 | 10 | 10 | 10 |
+| 25. Draw a big X to clear a text box | this commit | 10 | 10 | 9 | 10 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -609,7 +610,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** unchanged. Not yet played by a person.
 
-## Build 24: One ☰ menu instead of a row of buttons (this commit)
+## Build 24: One ☰ menu instead of a row of buttons (`c450760`)
 
 **From the person playing:** "can we have a single hamburger menu in the upper right that when clicked, show all of the buttons instead of showing them all across the top like that?" (Oregon Trail sideways: six buttons over the game's Conditions panel).
 
@@ -618,3 +619,13 @@ Street Fighter II was also played from the title through mode select and Player 
 **Checks** (WebKit, iPhone 14 Pro Max, Oregon Trail upright and sideways): only ☰ shows; it opens the eight items; Back to game returns to just ☰.
 
 **Ratings:** Fit 10 (nothing covers the game any more). Not yet played by a person.
+
+## Build 25: Draw a big X to clear a text box (this commit)
+
+**From the person playing:** "if I write just an X for a box that expects a number, it should delete that number. for example, I wrote 2000 and it said I wrote 7000. if I draw a big X, it should just clear the box. the hamburger menu should also have a clear text box option"
+
+**Change:** two long, nearly straight diagonal strokes that cross and span at least a quarter of the game's height count as a big X: instead of being read, they press Backspace 16 times and show "Cleared". A small x or a plus sign is still read as writing. The ☰ menu on DOS games gains "Clear text box", which does the same. Typed keys are now held 80 ms and spaced 200 ms apart, so repeated digits like the zeros in 2000 each register.
+
+**Checks** (WebKit, iPhone 14 Pro Max, Carmen's name prompt): "2000" typed, a big X drawn, the box emptied with 16 Backspaces and no other keys; small x and plus rejected; "2000" then "1000" typed as 20001000; the menu lists Clear text box.
+
+**Ratings:** Ease 9 (the X needs to be big; a small one is read as writing). Not yet played by a person.

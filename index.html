@@ -183,6 +183,7 @@
     <button id="pMenu" title="Menu">☰</button>
     <button id="pResume" class="menu-only" title="Back to game" data-label="Back to game">▶</button>
     <button id="pWrite" title="Write or type text" data-label="Write or type text" hidden>✍︎</button>
+    <button id="pClear" title="Clear text box" data-label="Clear text box" hidden>⌫</button>
     <button id="pKb" title="Keyboard" data-label="Keyboard" hidden>⌨︎</button>
     <button id="pTouch" aria-pressed="false" title="Touch controls" data-label="Change controls" hidden>🎮</button>
     <button id="pSize" title="Change screen size" data-label="Screen size">⤢</button>
@@ -531,7 +532,7 @@ let touch = { on: false, console: false, mode: '', meta: null, kbOpen: false, sh
 function isDos(meta) { return /^dosbox/.test((meta && meta.emulator) || ''); }
 
 /** Bumped with each player change, so a phone that cached the old console.html or touch.html loads the new one. */
-const PLAYER_VERSION = '22';
+const PLAYER_VERSION = '25';
 
 /** Consoles console.html runs with Retro Shelf's own controller: archive.org's emulator names, several per console, and the controller each gets. */
 const CONSOLE_SYSTEMS = { snes: 'snes', nes: 'nes', genesis: 'genesis', megadriv: 'genesis', megadrij: 'genesis', sms: 'sms', smsj: 'sms', sg1000: 'sg1000', gamegear: 'gamegear', gba: 'gba', gameboy: 'gb', gbcolor: 'gb', tg16: 'pce', ngpc: 'ngp', lynx: 'lynx', a2600: 'a2600', a7800: 'a7800' };
@@ -617,6 +618,7 @@ function layoutTouch() {
   ['dpad', 'btns', 'kb', 'pills'].forEach((id) => $(id).classList.remove('show'));
   $('pKb').hidden = touch.mode !== 'tap' || touch.kbOpen;
   $('pWrite').hidden = false;
+  $('pClear').hidden = false;
   // Pad mode looks like the console controller: no bar, a MENU pill, and upright a controller body.
   const padLook = touch.mode === 'pad' && !touch.kbOpen;
   $('player').classList.toggle('dospad', padLook);
@@ -694,12 +696,13 @@ function sendWrite(enter) {
     if (code) steps.push([code, shift]);
   }
   if (enter) steps.push([KEY_CODES.Enter, false]);
+  // DOS games read the keyboard a few times a second, so each key is held, then released well before the next; repeats like the zeros in 2000 otherwise merge.
   steps.forEach(([code, shift], i) => {
     setTimeout(() => {
       if (shift) sendKey(KEY_CODES.Shift, true);
       sendKey(code, true);
-      setTimeout(() => { sendKey(code, false); if (shift) sendKey(KEY_CODES.Shift, false); }, 40);
-    }, i * 90);
+      setTimeout(() => { sendKey(code, false); if (shift) sendKey(KEY_CODES.Shift, false); }, 80);
+    }, i * 200);
   });
 }
 
@@ -950,6 +953,7 @@ function closePlayer(fromHash = false) {
   $('player').classList.remove('touch');
   $('pKb').hidden = true;
   $('pWrite').hidden = true;
+  $('pClear').hidden = true;
   closeWrite();
   const old = $('frame');
   if (old) old.remove();
@@ -1232,6 +1236,7 @@ $('pSize').addEventListener('click', () => { closeConsoleMenu(); cycleScreen(); 
 $('pTouch').addEventListener('click', () => { closeConsoleMenu(false); cycleTouch(); });
 $('pKb').addEventListener('click', () => { closeConsoleMenu(); setKeyboard(true); });
 $('pInfo').addEventListener('click', () => closeConsoleMenu());
+$('pClear').addEventListener('click', () => { closeConsoleMenu(); const w = gameWindow(); if (w && w.clearField) w.clearField(); });
 ['dpad', 'btns', 'kb'].forEach((id) => bindPad($(id)));
 window.addEventListener('resize', layoutPlayer);
 window.addEventListener('orientationchange', () => setTimeout(layoutPlayer, 300));

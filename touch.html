@@ -23,8 +23,8 @@
 <div id="dos"></div>
 <div id="status">Loading the game…</div>
 <canvas id="ink"></canvas>
-<script src="audio-unlock.js?v=22"></script>
-<script src="digits.js?v=22"></script>
+<script src="audio-unlock.js?v=25"></script>
+<script src="digits.js?v=25"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/js-dos.js"></script>
 <script>
 const EMULATORS = 'https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/emulators/';
@@ -65,7 +65,7 @@ async function start() {
       if (event !== 'ci-ready') return;
       clearTimeout(timer);
       window.ci = ci;
-      Digits.load('digits-model.json?v=22').catch(() => {});
+      Digits.load('digits-model.json?v=25').catch(() => {});
       showInkTip();
       document.getElementById('status').remove();
       report('ready');
@@ -136,12 +136,17 @@ function clearInk() {
   inkCtx.clearRect(0, 0, innerWidth, innerHeight);
 }
 
+/** Key timing for typed text: each key held, then released well before the next. */
+const KEY_HOLD_MS = 80;
+const KEY_GAP_MS = 200;
+
 /** Types a number's digits into the game, one key at a time. */
 function typeDigits(text) {
   const ci = window.ci;
+  // DOS games read the keyboard a few times a second, so repeats like the zeros in 2000 need a clear gap between presses.
   [...text].forEach((d, i) => {
-    setTimeout(() => ci.sendKeyEvent(48 + Number(d), true), i * 90);
-    setTimeout(() => ci.sendKeyEvent(48 + Number(d), false), i * 90 + 50);
+    setTimeout(() => ci.sendKeyEvent(48 + Number(d), true), i * KEY_GAP_MS);
+    setTimeout(() => ci.sendKeyEvent(48 + Number(d), false), i * KEY_GAP_MS + KEY_HOLD_MS);
   });
 }
 
@@ -157,9 +162,45 @@ function badge(text, x, y, miss) {
   setTimeout(() => b.remove(), 1300);
 }
 
+/** Empties the text box the game's cursor is in: Backspace pressed more times than any of these games' boxes hold. */
+function clearField() {
+  const ci = window.ci;
+  for (let i = 0; i < 16; i++) {
+    setTimeout(() => ci.sendKeyEvent(259, true), i * 40);
+    setTimeout(() => ci.sendKeyEvent(259, false), i * 40 + 20);
+  }
+}
+window.clearField = clearField;
+
+/** A big X: two long, nearly straight strokes that slope opposite ways, cross, and span at least a quarter of the game's height. */
+function isBigX(all) {
+  if (all.length !== 2) return false;
+  const canvas = document.querySelector('#dos canvas');
+  const minSpan = canvas ? canvas.getBoundingClientRect().height * 0.25 : 120;
+  const lines = all.map((s) => {
+    const a = s[0], b = s[s.length - 1];
+    let path = 0; for (let i = 1; i < s.length; i++) path += Math.hypot(s[i].x - s[i - 1].x, s[i].y - s[i - 1].y);
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const angle = Math.abs(Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI) % 180;
+    return { a, b, straight: len > 0 && path / len < 1.3, len, diagonal: (angle > 20 && angle < 70) || (angle > 110 && angle < 160), slope: Math.sign((b.y - a.y) * (b.x - a.x)) };
+  });
+  if (!lines.every((l) => l.straight && l.diagonal && l.len >= minSpan)) return false;
+  if (lines[0].slope === lines[1].slope) return false;
+  const [p, q] = lines;
+  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  return cross(p.a, p.b, q.a) * cross(p.a, p.b, q.b) < 0 && cross(q.a, q.b, p.a) * cross(q.a, q.b, p.b) < 0;
+}
+
 function readInk() {
   const all = strokes;
   if (!all.length) return;
+  if (isBigX(all)) {
+    const xs = all.flat().map((p) => p.x), ys = all.flat().map((p) => p.y);
+    clearInk();
+    clearField();
+    badge('Cleared', (Math.min(...xs) + Math.max(...xs)) / 2, Math.min(...ys), true);
+    return;
+  }
   const xs = all.flat().map((p) => p.x);
   const ys = all.flat().map((p) => p.y);
   const x = (Math.min(...xs) + Math.max(...xs)) / 2;
