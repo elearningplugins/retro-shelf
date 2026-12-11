@@ -62,7 +62,8 @@ It also notes the feelings that matter here:
 | 26. No "Open on archive.org", Start over for DOS | `8f6131c` | 10 | 10 | 10 | 10 |
 | 27. The screen size item says what it does | `9a86007` | 10 | 10 | 10 | 10 |
 | 28. A controls chooser instead of blind cycling | `b49ca65` | 10 | 10 | 10 | 10 |
-| 29. DOS games start with controls their labels suggest | this commit | 10 | 10 | 9 | 9 |
+| 29. DOS games start with controls their labels suggest | `5fc6c9d` | 10 | 10 | 9 | 9 |
+| 30. A Shift button on the DOS gamepad | this commit | 10 | 10 | 10 | 10 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -664,7 +665,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** Ease 10. Not yet played by a person.
 
-## Build 29: DOS games start with controls their labels suggest (this commit)
+## Build 29: DOS games start with controls their labels suggest (`5fc6c9d`)
 
 **From the person playing:** noticed archive.org pages describe games, and asked whether that could tell Retro Shelf which controls fit; "yes build it".
 
@@ -673,3 +674,13 @@ Street Fighter II was also played from the title through mode select and Player 
 **Checks:** of the 300 most-played DOS games, 90 start in tap, 147 with the gamepad and 63 in archive.org's player. In WebKit (iPhone 14 Pro Max), Prince of Persia opened with the gamepad, SimCity in tap, and Hugo 3 (no labels) in archive.org's player.
 
 **Ratings:** Ease 9 (some guesses will be wrong: Number Munchers is labelled educational and starts in tap though it is played with arrows). Fit 9 (the gamepad has no Shift, which Prince of Persia uses to grab ledges). Not yet played by a person.
+
+## Build 30: A Shift button on the DOS gamepad (this commit)
+
+**From the person playing:** "add the shift button" (Prince of Persia grabs ledges with Shift).
+
+**Change:** the DOS gamepad gains a wide Shift button under Space and Esc. It is held like the arrows, so Shift plus Right works together; the on-screen keyboard keeps its one-shot Shift for capitals. Upright, the controls scale a little smaller so the taller button column clears the WRITE / KEYBOARD / MENU pills.
+
+**Checks** (WebKit; iPhone 14 Pro Max upright and sideways, iPhone SE): holding Shift and Right sends Shift down, Right down, Right up, Shift up; Shift sits 5-9 px above the pills upright and 32 px sideways, never over the game.
+
+**Ratings:** Fit 10. Not yet played by a person.

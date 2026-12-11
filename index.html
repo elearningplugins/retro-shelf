@@ -116,6 +116,9 @@
   #player.dospad #btns [data-key="Enter"] { grid-column: span 2; height: 58px; border-radius: 29px; background: #d9302e; color: rgba(255,255,255,.9); font-size: 22px; }
   #player.dospad #btns [data-key="Y"] { background: #1f9a4c; } #player.dospad #btns [data-key="N"] { background: #2457c5; }
   #player.dospad #btns [data-key="Space"], #player.dospad #btns [data-key="Esc"] { background: #5d596d; color: #e4e0f5; }
+  /* Shift on the pad is held like the arrows (Prince of Persia grabs ledges with it), unlike the keyboard's one-shot Shift. */
+  #player.dospad #btns [data-key="HoldShift"] { grid-column: span 2; height: 44px; align-self: center; border-radius: 22px; background: #5d596d; color: #e4e0f5; }
+  #btns [data-key="HoldShift"] { grid-column: span 2; }
   #player.dospad #btns button.down { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.3), inset 0 2px 4px rgba(0,0,0,.3); }
   #player.dospad #btns .kbToggle { display: none; }
   #player.dospad.sideways #dpad, #player.dospad.sideways #btns { opacity: .8; }
@@ -210,6 +213,7 @@
     <button data-key="N">N</button>
     <button data-key="Space" style="font-size:15px">Space</button>
     <button data-key="Esc" style="font-size:15px">Esc</button>
+    <button data-key="HoldShift" style="font-size:15px">Shift</button>
     <button class="kbToggle" aria-label="Show keyboard">⌨︎</button>
   </div>
   <div class="pad" id="pills"><button id="pillWrite" type="button"><i></i>WRITE</button><button id="pillKb" type="button"><i></i>KEYBOARD</button><button id="pillMenu" type="button"><i></i>MENU</button></div>
@@ -535,7 +539,7 @@ function controlsFromLabels(meta) {
 /** Touch control styles, in the order 🎮 cycles through them; '' is archive.org's own player. */
 const TOUCH_MODES = ['pad', 'tap', ''];
 /** js-dos key codes, which follow GLFW: letters and digits are their ASCII codes. */
-const KEY_CODES = { Enter: 257, Esc: 256, Backspace: 259, Tab: 258, Space: 32, Up: 265, Down: 264, Left: 263, Right: 262, Shift: 340, Ctrl: 341, Alt: 342, ',': 44, '.': 46, '/': 47, '-': 45, ';': 59, "'": 39 };
+const KEY_CODES = { HoldShift: 340, Enter: 257, Esc: 256, Backspace: 259, Tab: 258, Space: 32, Up: 265, Down: 264, Left: 263, Right: 262, Shift: 340, Ctrl: 341, Alt: 342, ',': 44, '.': 46, '/': 47, '-': 45, ';': 59, "'": 39 };
 for (let i = 1; i <= 12; i++) KEY_CODES[`F${i}`] = 289 + i;
 function keyCode(name) { return KEY_CODES[name] || (name.length === 1 ? name.toUpperCase().charCodeAt(0) : 0); }
 /** Hardware keyboard codes (KeyboardEvent.code) for keys forwarded to the game while Retro Shelf has focus. */
@@ -686,10 +690,11 @@ function layoutTouch() {
     const bodyTop = top + gameH + 10;
     $('padBody').style.cssText = `top:${bodyTop}px;`;
     const usable = H - bodyTop - inset.bottom - 50;
-    const scale = Math.min(1.35, (W - 48) / 340, usable / 230);
+    // The button column (Enter, Y/N, Space/Esc, Shift) is about 270px tall before scaling, so it sets the scale.
+    const scale = Math.min(1.35, (W - 48) / 340, usable / 280);
     const mid = bodyTop + usable / 2 + 6;
     dpad.cssText = `left:${Math.max(18, W * 0.06)}px;top:${mid - 90 * scale}px;transform:scale(${scale});transform-origin:0 0;`;
-    btns.cssText = `right:${Math.max(18, W * 0.06)}px;top:${mid - 112 * scale}px;transform:scale(${scale});transform-origin:100% 0;`;
+    btns.cssText = `right:${Math.max(18, W * 0.06)}px;top:${mid - 135 * scale}px;transform:scale(${scale});transform-origin:100% 0;`;
     pills.cssText = `left:50%;transform:translateX(-50%);bottom:${inset.bottom + 14}px;`;
   }
   $('dpad').classList.add('show');
