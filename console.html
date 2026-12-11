@@ -97,8 +97,8 @@
 <div id="screen"><div id="game"></div><div id="hint" hidden><div class="play"></div><b>Tap to play</b><button id="startOver" type="button" hidden>Start over</button></div></div>
 <div id="status">Loading the game…</div>
 <div id="pad" hidden></div>
-<script src="audio-unlock.js?v=28"></script>
-<script src="saves.js?v=28"></script>
+<script src="audio-unlock.js?v=29"></script>
+<script src="saves.js?v=29"></script>
 <script>
 const params = new URLSearchParams(location.hash.slice(1));
 const DATA = 'https://cdn.emulatorjs.org/stable/data/';
@@ -211,12 +211,24 @@ function wakeAudio() {
 
 /** Holds a button down and lets go no sooner than MIN_PRESS_MS later. */
 const pressedAt = new Map();
-/** Holding a face or shoulder button this long locks it down (Delta's "hold button"); holding it again unlocks it. */
-const LOCK_HOLD_MS = 600;
+/** Holding a face or shoulder button at least this long, then sliding the finger this far straight up, locks it down (Delta's "hold button"); the same gesture unlocks it. */
+const LOCK_HOLD_MS = 300;
+const LOCK_SWIPE_PX = 60;
 /** Buttons the player has locked, by input index, with their on-screen element. */
 const locked = new Map();
-const lockTimers = new Map();
 let locksSuspended = false;
+
+/** True once a finger that went down at start has been held, then slid mostly straight up. */
+function isLockSwipe(start, e) {
+  const up = start.y - e.clientY;
+  return Date.now() - start.t >= LOCK_HOLD_MS && up >= LOCK_SWIPE_PX && Math.abs(e.clientX - start.x) < up * 0.6;
+}
+
+function toggleLock(index, el) {
+  const label = el.textContent.trim();
+  if (locked.has(index)) { locked.delete(index); el.classList.remove('locked'); lockNote(`${label} unlocked`); }
+  else { locked.set(index, el); el.classList.add('locked'); sendInput(index, 1); lockNote(`${label} locked on: tap it to let go a moment; hold and swipe up to unlock`); }
+}
 
 function lockNote(text) {
   let n = document.getElementById('lockNote');
@@ -232,17 +244,8 @@ function press(index, el) {
   pressedAt.set(index, Date.now());
   sendInput(index, locked.has(index) ? 0 : 1);
   if (el) el.classList.add('down');
-  if (el && (el.classList.contains('btn') || el.classList.contains('shoulder'))) {
-    clearTimeout(lockTimers.get(index));
-    lockTimers.set(index, setTimeout(() => {
-      const label = el.textContent.trim();
-      if (locked.has(index)) { locked.delete(index); el.classList.remove('locked'); lockNote(`${label} unlocked`); }
-      else { locked.set(index, el); el.classList.add('locked'); sendInput(index, 1); lockNote(`${label} locked on: tap it to let go a moment, hold to unlock`); }
-    }, LOCK_HOLD_MS));
-  }
 }
 function release(index, el) {
-  clearTimeout(lockTimers.get(index));
   const wait = Math.max(0, MIN_PRESS_MS - (Date.now() - (pressedAt.get(index) || 0)));
   setTimeout(() => {
     if (el) el.classList.remove('down');
@@ -338,24 +341,41 @@ function buildFace() {
     }
     return best && bestD < best.getBoundingClientRect().width * 0.85 ? best : null;
   };
+  const starts = new Map();
   const move = (e) => {
+    const start = starts.get(e.pointerId);
+    if (start && start.locking) return;
+    if (start && start.btn && isLockSwipe(start, e)) {
+      start.locking = true;
+      const was = held.get(e.pointerId) || null;
+      if (was && was !== start.btn) { release(Number(was.dataset.i), was); press(Number(start.btn.dataset.i), start.btn); }
+      held.set(e.pointerId, start.btn);
+      toggleLock(Number(start.btn.dataset.i), start.btn);
+      return;
+    }
     const now = under(e);
+    // A held button being slid straight up stays pressed until the swipe locks it, rather than letting go on the way.
+    const up = start ? start.y - e.clientY : 0;
+    if (!now && start && start.btn && Date.now() - start.t >= LOCK_HOLD_MS && up > 0 && Math.abs(e.clientX - start.x) < up * 0.6) return;
     const was = held.get(e.pointerId) || null;
     if (now === was) return;
     if (was) release(Number(was.dataset.i), was);
     if (now) press(Number(now.dataset.i), now);
     held.set(e.pointerId, now);
   };
-  face.addEventListener('pointerdown', (e) => { e.preventDefault(); wakeAudio(); try { face.setPointerCapture(e.pointerId); } catch {} move(e); });
+  face.addEventListener('pointerdown', (e) => { e.preventDefault(); wakeAudio(); try { face.setPointerCapture(e.pointerId); } catch {} starts.set(e.pointerId, { x: e.clientX, y: e.clientY, t: Date.now(), btn: under(e) }); move(e); });
   face.addEventListener('pointermove', (e) => { if (held.has(e.pointerId)) move(e); });
-  const end = (e) => { const was = held.get(e.pointerId); held.delete(e.pointerId); if (was) release(Number(was.dataset.i), was); };
+  const end = (e) => { const was = held.get(e.pointerId); held.delete(e.pointerId); starts.delete(e.pointerId); if (was) release(Number(was.dataset.i), was); };
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => face.addEventListener(t, end));
   return face;
 }
 
 /** A single button that presses on touch and lets go on release. */
 function bindButton(node, index) {
-  node.addEventListener('pointerdown', (e) => { e.preventDefault(); wakeAudio(); try { node.setPointerCapture(e.pointerId); } catch {} press(index, node); });
+  let start = null;
+  node.addEventListener('pointerdown', (e) => { e.preventDefault(); wakeAudio(); try { node.setPointerCapture(e.pointerId); } catch {} start = { x: e.clientX, y: e.clientY, t: Date.now() }; press(index, node); });
+  // Shoulder buttons lock with the same hold and swipe up; the small pills (START, SELECT) never lock.
+  node.addEventListener('pointermove', (e) => { if (start && !start.locking && node.classList.contains('shoulder') && isLockSwipe(start, e)) { start.locking = true; toggleLock(index, node); } });
   ['pointerup', 'pointercancel'].forEach((t) => node.addEventListener(t, () => { if (node.classList.contains('down')) release(index, node); }));
   return node;
 }

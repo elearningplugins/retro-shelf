@@ -707,7 +707,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** Ease 8 (names need a letter or two fixed now and then). Not yet played by a person.
 
-## Build 33: Lock a button down; no EmulatorJS ☰ (this commit)
+## Build 33: Lock a button down; no EmulatorJS ☰ (`06ecf5e`)
 
 **From the person playing:** screenshots of Super Mario World with a ☰ inside the game's corner next to the MENU pill; "it's hard to press Y to run while also jumping ... sticky keys", with a table of how a locked button should behave.
 
@@ -720,3 +720,13 @@ Street Fighter II was also played from the title through mode select and Player 
 **Checks** (WebKit, iPhone 14 Pro Max, Super Mario World, inputs sent to the emulator): hold Y → held after release, lock shown; tap → let go, held again; MENU open/close → let go, held again; hold again → unlocked; plain tap → press, release. The hiding rule beats EmulatorJS's inline style (WebKit's emulated touch doesn't make EmulatorJS draw the button, so a stand-in was checked).
 
 **Ratings:** Ease 9 (the 0.6 s hold to lock has to be learned; the note says how). Not yet played by a person.
+
+## Build 34: Lock with hold and swipe up (this commit)
+
+**From the person playing:** "other buttons are getting locked too easily it's gotta be a hold and swipe up".
+
+**Change:** a plain 0.6 s hold no longer locks. Locking (and unlocking) is: hold a face or shoulder button at least 0.3 s, then slide the finger at least 60 px mostly straight up. While that slide is under way the button stays pressed, so a running Mario doesn't stumble. Rolling the thumb between buttons and quick flicks never lock. PLAYER_VERSION 29.
+
+**Checks** (WebKit, iPhone 14 Pro Max, Super Mario World, inputs sent to the emulator): hold Y 1 s → press, release, no lock; quick flick up → press, release, no lock; hold 0.4 s + swipe up → Y held throughout and locked; tap while locked → let go, held again; hold + swipe up again → unlocked; L locks the same way and a plain hold on a locked L only lets go a moment.
+
+**Ratings:** Ease 9. Not yet played by a person.
