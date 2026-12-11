@@ -469,11 +469,11 @@ let touch = { on: false, console: false, mode: '', meta: null, kbOpen: false, sh
 
 function isDos(meta) { return /^dosbox/.test((meta && meta.emulator) || ''); }
 
-/** Consoles console.html runs with Retro Shelf's own controller, by archive.org's emulator name. */
-const CONSOLE_SYSTEMS = ['snes', 'nes', 'genesis', 'sms', 'gamegear', 'gba', 'a2600', 'a7800'];
+/** Consoles console.html runs with Retro Shelf's own controller: archive.org's emulator names, several per console, and the controller each gets. */
+const CONSOLE_SYSTEMS = { snes: 'snes', nes: 'nes', genesis: 'genesis', megadriv: 'genesis', megadrij: 'genesis', sms: 'sms', smsj: 'sms', sg1000: 'sg1000', gamegear: 'gamegear', gba: 'gba', gameboy: 'gb', gbcolor: 'gb', tg16: 'pce', ngpc: 'ngp', lynx: 'lynx', a2600: 'a2600', a7800: 'a7800' };
 function consoleSystem(meta) {
   const emulator = String((meta && meta.emulator) || '').toLowerCase();
-  return CONSOLE_SYSTEMS.includes(emulator) ? emulator : '';
+  return CONSOLE_SYSTEMS[emulator] || '';
 }
 
 /** The control style a game starts with: 'pad', 'tap', or '' for archive.org's player. */
@@ -639,6 +639,7 @@ async function startGame(d, meta, mode) {
     touch.console = true;
     mountFrame(`console.html#${new URLSearchParams({ id: d.identifier, system, ext: meta.emulator_ext || '' })}`);
     $('frame').style.cssText = '';
+    $('frame').addEventListener('load', sendInsets);
     return;
   }
   if (mode) {
@@ -695,7 +696,26 @@ function cycleTouch() {
   else startGame(current, touch.meta, next);
 }
 
-function layoutPlayer() { if (touch.console) { const f = $('frame'); if (f) f.style.cssText = ''; } else if (touch.on) layoutTouch(); else layoutFrame(); }
+function layoutPlayer() { if (touch.console) { const f = $('frame'); if (f) f.style.cssText = ''; sendInsets(); } else if (touch.on) layoutTouch(); else layoutFrame(); }
+
+/** The notch, camera and home-indicator margins, which a framed page can't read for itself. */
+function safeInsets() {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);';
+  document.body.appendChild(probe);
+  const cs = getComputedStyle(probe);
+  const value = { top: parseFloat(cs.paddingTop) || 0, right: parseFloat(cs.paddingRight) || 0, bottom: parseFloat(cs.paddingBottom) || 0, left: parseFloat(cs.paddingLeft) || 0 };
+  probe.remove();
+  return value;
+}
+
+/** Tells console.html the safe margins and where the button bar ends, so its controller stays clear of both. */
+function sendInsets() {
+  const frame = $('frame');
+  const w = touch.console && frame && frame.contentWindow;
+  if (!w || typeof w.setInsets !== 'function') return;
+  w.setInsets({ ...safeInsets(), bar: Math.ceil($('playerBar').getBoundingClientRect().bottom) + 6 });
+}
 
 function forget(id) {
   store.set('recent', store.get('recent').filter((r) => r.identifier !== id));

@@ -17,13 +17,16 @@
   #status { position: absolute; inset: 0; display: grid; place-items: center; color: #a19cb8; font-size: 16px; text-align: center; padding: 20px; pointer-events: none; }
   /* EmulatorJS's own menu bar and touch pad are replaced by Retro Shelf's controller. */
   .ejs_menu_bar, .ejs_virtualGamepad_parent, .ejs_context_menu { display: none !important; }
+  /* EmulatorJS's own "Click to resume Emulator" popup, with an undefined title; Retro Shelf's tap hint does that job. */
+  .ejs_popup_container { display: none !important; }
 
   #pad { position: absolute; left: 0; right: 0; bottom: 0; color: #4a4760; }
-  .portrait #pad { background: linear-gradient(#e4e2ea, #cfccd8); border-radius: 28px 28px 0 0; box-shadow: inset 0 2px 0 #f4f3f7, 0 -2px 10px rgba(0,0,0,.5); padding-bottom: env(safe-area-inset-bottom); }
+  .portrait #pad { background: linear-gradient(#e4e2ea, #cfccd8); border-radius: 28px 28px 0 0; box-shadow: inset 0 2px 0 #f4f3f7, 0 -2px 10px rgba(0,0,0,.5); }
   .landscape #pad { top: 0; background: none; pointer-events: none; }
   .landscape #pad > * { pointer-events: auto; }
 
-  .zone { position: absolute; touch-action: none; }
+  .zone { position: absolute; touch-action: none; z-index: 1; }
+  .small, .shoulder { z-index: 1; }
   .btn { position: absolute; display: grid; place-items: center; font-weight: 800; border-radius: 50%; color: rgba(0,0,0,.45); font-size: 26px; box-shadow: 0 4px 0 rgba(0,0,0,.3), inset 0 -3px 0 rgba(0,0,0,.15), inset 0 2px 0 rgba(255,255,255,.35); transition: transform .04s; }
   .btn.down, .dir.down { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.3), inset 0 2px 4px rgba(0,0,0,.3); }
   .landscape .btn { opacity: .78; }
@@ -56,9 +59,26 @@
   .portrait .shoulder { top: -18px; }
   #shL { left: 0; border-radius: 22px 6px 30px 6px; }
   #shR { right: 0; border-radius: 6px 22px 6px 30px; }
-  .landscape .shoulder { opacity: .7; top: 10px; width: 140px; }
-  .landscape #shL { left: 14px; }
-  .landscape #shR { right: 14px; }
+  /* Upright, each console's pad takes on its real controller's colours; sideways keeps the plain overlay. */
+  .portrait[data-system="genesis"] #pad { background: linear-gradient(#36353b, #1b1a1f); box-shadow: inset 0 2px 0 #4a4950, 0 -2px 10px rgba(0,0,0,.6); border-radius: 48px 48px 0 0; }
+  .portrait[data-system="genesis"] #dpad::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; background: radial-gradient(#2b2a30 60%, #121115); box-shadow: inset 0 2px 3px rgba(255,255,255,.08), 0 3px 0 #0a0a0c; }
+  .portrait[data-system="genesis"] #dpad .arm { background: #141317; box-shadow: 0 3px 0 #000, inset 0 2px 0 #2c2b31; }
+  .portrait[data-system="genesis"] #dpad .hub { background: #0e0d11; }
+  .portrait[data-system="genesis"] #face .btn { background: radial-gradient(circle at 40% 30%, #3c3b42, #111014 70%) !important; color: #cfcbe0 !important; box-shadow: 0 4px 0 #000, inset 0 1px 0 rgba(255,255,255,.15); }
+  .portrait[data-system="genesis"] .small .pill { color: #a19cb8; font-style: normal; }
+  .portrait[data-system="genesis"] .small .pill i { background: #111014; box-shadow: 0 3px 0 #000, inset 0 1px 0 rgba(255,255,255,.12); }
+  .portrait[data-system="nes"] #pad { background: linear-gradient(#d6d4d4, #bdbbbb); border-radius: 18px 18px 0 0; }
+  .portrait[data-system="nes"] #pad::before { content: ""; position: absolute; left: 14px; right: 14px; top: 16px; bottom: calc(14px + var(--inset-bottom, 0px)); border-radius: 14px; background: #1c1b1e; box-shadow: inset 0 2px 4px rgba(0,0,0,.6); }
+  .portrait[data-system="nes"] #dpad .arm { background: #121114; box-shadow: 0 3px 0 #000, inset 0 2px 0 #2a292d; }
+  .portrait[data-system="nes"] #face .btn { box-shadow: 0 0 0 8px #cfcdcd, 0 0 0 10px #9d9b9b, 0 5px 0 10px #8a8888; color: rgba(0,0,0,.35); }
+  .portrait[data-system="nes"] .small .pill { color: #d33a32; font-style: normal; letter-spacing: .12em; }
+  .portrait[data-system="nes"] .small .pill i { background: #121114; }
+  .portrait[data-system="gb"] #pad { background: linear-gradient(#cfcdc6, #b9b7af); }
+  .portrait[data-system="gba"] #pad { background: linear-gradient(#5b4fa8, #43398a); }
+  .portrait[data-system="gba"] .shoulder { background: linear-gradient(#7569c0, #4f449a); color: #d9d4f5; }
+  .portrait[data-system="gba"] .small .pill { color: #d9d4f5; }
+  .portrait[data-system="pce"] #pad { background: linear-gradient(#f2f2f0, #d8d8d4); }
+  .landscape .shoulder { opacity: .7; width: 140px; height: 40px; font-size: 22px; }
   .shoulder.down { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.35); }
 </style>
 </head>
@@ -76,10 +96,15 @@ const DATA = 'https://cdn.emulatorjs.org/stable/data/';
 const SYSTEMS = {
   snes: { core: 'snes', face: 'diamond', buttons: { X: 9, Y: 1, A: 8, B: 0 }, shoulders: { L: 10, R: 11 }, small: { SELECT: 2, START: 3 } },
   nes: { core: 'nes', face: 'pair', color: '#d9302e', buttons: { B: 0, A: 8 }, small: { SELECT: 2, START: 3 } },
-  genesis: { core: 'segaMD', face: 'row3', color: '#2f2c38', buttons: { A: 1, B: 0, C: 8 }, small: { MODE: 2, START: 3 } },
-  sms: { core: 'segaMS', face: 'pair', buttons: { 1: 0, 2: 8 }, small: {} },
-  gamegear: { core: 'segaGG', face: 'pair', buttons: { 1: 0, 2: 8 }, small: { START: 3 } },
+  genesis: { core: 'segaMD', face: 'six', color: '#2f2c38', buttons: { X: 10, Y: 9, Z: 11, A: 1, B: 0, C: 8 }, small: { MODE: 2, START: 3 } },
+  sms: { core: 'segaMS', romName: 'game.sms', face: 'pair', buttons: { 1: 0, 2: 8 }, small: { PAUSE: 3 } },
+  gamegear: { core: 'segaGG', romName: 'game.gg', face: 'pair', buttons: { 1: 0, 2: 8 }, small: { START: 3 } },
   gba: { core: 'gba', face: 'pair', color: '#6a5acd', buttons: { B: 0, A: 8 }, shoulders: { L: 10, R: 11 }, small: { SELECT: 2, START: 3 } },
+  gb: { core: 'gb', face: 'pair', color: '#a3195b', buttons: { B: 0, A: 8 }, small: { SELECT: 2, START: 3 } },
+  pce: { core: 'pce', face: 'pair', color: '#26252b', buttons: { II: 0, I: 8 }, small: { SELECT: 2, RUN: 3 } },
+  ngp: { core: 'ngp', face: 'pair', color: '#26252b', buttons: { A: 0, B: 8 }, small: { OPTION: 3 } },
+  lynx: { core: 'lynx', face: 'pair', color: '#26252b', buttons: { B: 0, A: 8 }, small: { 'OPT 1': 10, 'OPT 2': 11, PAUSE: 3 } },
+  sg1000: { core: 'segaMS', romName: 'game.sg', face: 'pair', buttons: { 1: 0, 2: 8 }, small: { PAUSE: 3 } },
   a2600: { core: 'atari2600', face: 'one', buttons: { FIRE: 0 }, small: { SELECT: 2, RESET: 3 } },
   a7800: { core: 'atari7800', face: 'pair', buttons: { 1: 0, 2: 8 }, small: { SELECT: 2, PAUSE: 3, RESET: 9 } },
 };
@@ -178,21 +203,23 @@ function buildFace() {
   const spots = {
     diamond: { X: [67, 2], Y: [2, 67], A: [132, 67], B: [67, 132] },
     pair: { [Object.keys(system.buttons)[0]]: [18, 90], [Object.keys(system.buttons)[1]]: [116, 44] },
-    row3: { A: [4, 104], B: [67, 70], C: [130, 36] },
+    six: { X: [10, 28], Y: [74, 12], Z: [138, -4], A: [4, 108], B: [68, 92], C: [132, 76] },
     one: { FIRE: [52, 52] },
   }[system.face];
   const buttons = [];
   for (const [label, [left, top]] of Object.entries(spots)) {
     const b = el('div', 'btn', label);
     const big = system.face === 'one';
-    const color = system.color || COLORS[label] || '#d9302e';
+    const upper = system.face === 'six' && 'XYZ'.includes(label);
+    const color = upper ? '#5d596d' : system.color || COLORS[label] || '#d9302e';
     const dark = /^[12]$/.test(label) || system.color === '#2f2c38';
-    b.style.cssText = `left:${left}px;top:${top}px;background:${color};${big ? 'width:96px;height:96px;font-size:18px;' : ''}${dark ? 'color:#c9c5dc;' : ''}`;
+    const size = big ? 'width:96px;height:96px;font-size:18px;' : system.face === 'six' ? `width:${upper ? 54 : 62}px;height:${upper ? 54 : 62}px;font-size:${upper ? 20 : 24}px;` : '';
+    b.style.cssText = `left:${left}px;top:${top}px;background:${color};${size}${dark ? 'color:#c9c5dc;' : ''}`;
     b.dataset.i = system.buttons[label];
     face.appendChild(b);
     buttons.push(b);
   }
-  if (system.face === 'pair' || system.face === 'one') face.querySelector('.well').style.display = 'none';
+  if (system.face !== 'diamond') face.querySelector('.well').style.display = 'none';
   const held = new Map();
   const under = (e) => {
     let best = null;
@@ -243,34 +270,50 @@ function buildPad() {
   pad.hidden = false;
 }
 
-/** Portrait puts the controller under the game; landscape leaves the game in the middle with the controls at its sides. */
+/** The iPhone's notch, camera and home-indicator margins, and where Retro Shelf's button bar ends; a framed page isn't told these, so Retro Shelf calls setInsets. */
+let insets = { top: 0, right: 0, bottom: 0, left: 0, bar: 52 };
+window.setInsets = (value) => { insets = { ...insets, ...value }; layout(); };
+
+/** Portrait puts the controller under the game; landscape leaves the game in the middle with the controls at its sides, all inside the safe margins. */
 function layout() {
   const W = innerWidth;
   const H = innerHeight;
   const portrait = H > W;
   document.body.className = portrait ? 'portrait' : 'landscape';
+  document.body.dataset.system = params.get('system');
   const screen = document.getElementById('screen').style;
   const pad = document.getElementById('pad');
   const dpad = document.getElementById('dpad');
   const face = document.getElementById('face');
   const small = pad.querySelector('.small');
+  const shoulders = [...pad.querySelectorAll('.shoulder')];
   if (!dpad) return;
+  const { top: iT, right: iR, bottom: iB, left: iL, bar } = insets;
   if (portrait) {
-    const padH = Math.round(Math.min(H * 0.46, Math.max(330, H * 0.4)));
-    pad.style.cssText = `height:${padH}px;`;
-    screen.cssText = `top:0;height:${H - padH - (system.shoulders ? 18 : 0)}px;left:0;right:0;`;
-    const scale = Math.min(1.6, (W - 40) / 420, (padH - 90) / 220);
-    const mid = (padH - 70) / 2 + 10;
+    const padH = Math.round(Math.min(H * 0.46, Math.max(330, H * 0.4)) + iB);
+    pad.style.cssText = `height:${padH}px;--inset-bottom:${iB}px;`;
+    // The game starts below the status bar and Retro Shelf's buttons, and ends above the controller.
+    const gameTop = Math.max(iT, bar);
+    screen.cssText = `top:${gameTop}px;height:${H - padH - gameTop - (system.shoulders ? 22 : 4)}px;left:0;right:0;`;
+    const usable = padH - iB;
+    const scale = Math.min(1.6, (W - 40) / 420, (usable - 90) / 220);
+    const mid = (usable - 70) / 2 + 10;
     dpad.style.cssText = `left:${Math.max(16, W * 0.06)}px;top:${mid - 90 * scale}px;transform:scale(${scale});transform-origin:0 0;`;
     face.style.cssText = `right:${Math.max(16, W * 0.05)}px;top:${mid - 100 * scale}px;transform:scale(${scale});transform-origin:100% 0;`;
-    small.style.cssText = `left:50%;transform:translateX(-50%);bottom:${18}px;`;
+    small.style.cssText = `left:50%;transform:translateX(-50%);bottom:${iB + 14}px;`;
+    shoulders.forEach((s) => { s.style.cssText = ''; });
   } else {
     pad.style.cssText = '';
-    const side = Math.min(240, Math.max(200, (W - (H * 4) / 3) / 2));
-    screen.cssText = `top:0;bottom:0;height:auto;left:${side}px;right:${side}px;`;
-    dpad.style.cssText = `left:${(side - 180) / 2}px;bottom:70px;`;
-    face.style.cssText = `right:${(side - 200) / 2}px;bottom:60px;`;
-    small.style.cssText = `left:50%;transform:translateX(-50%);bottom:12px;`;
+    const side = Math.min(240, Math.max(200, (W - iL - iR - (H * 4) / 3) / 2));
+    screen.cssText = `top:${iT}px;bottom:${iB + 46}px;height:auto;left:${iL + side}px;right:${iR + side}px;`;
+    // L and R sit below Retro Shelf's button bar, and the d-pad and buttons fit the space under them.
+    const shoulderTop = Math.max(iT + 10, bar + 6);
+    const top = system.shoulders ? shoulderTop + 50 : Math.max(iT, bar);
+    const scale = Math.max(0.55, Math.min(1.2, (H - iB - top - 16) / 210, (side - 8) / 200));
+    dpad.style.cssText = `left:${iL + (side - 180 * scale) / 2}px;bottom:${iB + 16}px;transform:scale(${scale});transform-origin:0 100%;`;
+    face.style.cssText = `right:${iR + (side - 200 * scale) / 2}px;bottom:${iB + 12}px;transform:scale(${scale});transform-origin:100% 100%;`;
+    small.style.cssText = `left:50%;transform:translateX(-50%);bottom:${iB + 6}px;`;
+    shoulders.forEach((s) => { s.style.cssText = `top:${shoulderTop}px;${s.id === 'shL' ? `left:${iL + 14}px` : `right:${iR + 14}px`};`; });
   }
 }
 
@@ -291,7 +334,13 @@ async function start() {
   buildPad();
   layout();
   addEventListener('resize', layout);
-  const rom = await findRom(id, params.get('ext'));
+  let rom = await findRom(id, params.get('ext'));
+  // Genesis Plus GX picks the console from the file's extension, and archive.org names Game Gear files .bin, so those are renamed.
+  if (system.romName && !/\.zip$/i.test(rom)) {
+    const res = await fetch(rom);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    rom = new File([await res.arrayBuffer()], system.romName);
+  }
   const timer = setTimeout(() => fail('timed out'), 60000);
   window.EJS_player = '#game';
   window.EJS_core = system.core;
@@ -315,7 +364,7 @@ async function start() {
   document.body.appendChild(script);
 }
 
-['touchstart', 'touchmove', 'gesturestart', 'contextmenu', 'dblclick'].forEach((t) => window.addEventListener(t, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false }));
+['gesturestart', 'contextmenu', 'dblclick'].forEach((t) => window.addEventListener(t, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false }));
 start().catch((err) => fail(err.message));
 </script>
 </body>

@@ -14,9 +14,10 @@ A home-screen web app for finding and playing [Internet Archive Software Library
   - **Tap (👆):** the game fills the screen and taps on it are mouse clicks, for point-and-click games like Carmen Deluxe. Press and slide to drag. Each click is held at least 120 ms, because DOS games that check the mouse button now and then miss a quick tap.
   - Both have a full on-screen keyboard (⌨︎) with sticky ⇧ and Fn for F1–F10, and a hardware keyboard still works. A third press of 🎮 goes back to archive.org's player.
   - Carmen Sandiego games start in touch mode: Deluxe, CD and Where in Space in tap mode, the rest with the controller. Any other DOS game can switch with 🎮.
-- **On-screen controller** for consoles: SNES, NES, Genesis, Master System, Game Gear, Game Boy Advance, Atari 2600 and Atari 7800 games run in Retro Shelf's own player with [EmulatorJS](https://github.com/EmulatorJS/EmulatorJS), with a controller drawn for each system.
-  - Upright, the game sits at the top with the controller below it. Sideways, the game fills the middle with the d-pad on the left and the buttons on the right.
-  - SNES gets L and R, the d-pad, X, Y, A and B, Select and Start; NES gets B and A; Genesis gets A, B and C; Atari 2600 gets one FIRE button with Select and Reset.
+- **On-screen controller** for consoles: SNES, NES, Genesis/Mega Drive, Master System, SG-1000, Game Gear, Game Boy and Game Boy Color, Game Boy Advance, TurboGrafx-16, Neo Geo Pocket, Atari Lynx, Atari 2600 and Atari 7800 games run in Retro Shelf's own player with [EmulatorJS](https://github.com/EmulatorJS/EmulatorJS), with a controller drawn for each system.
+  - Upright, the game sits at the top with the controller below it, coloured like that console's own pad (black for the Genesis, gray with red buttons for the NES, indigo for the GBA). Sideways, the game fills the middle with the d-pad on the left and the buttons on the right.
+  - SNES gets L and R, the d-pad, X, Y, A and B, Select and Start; NES gets B and A; Genesis gets the 6-button pad (X, Y, Z over A, B, C, plus Mode and Start); TurboGrafx-16 gets II, I, Select and Run; Atari 2600 gets one FIRE button with Select and Reset.
+  - Everything stays clear of the iPhone's notch, camera and home indicator, and of Retro Shelf's button bar, including when added to the Home Screen.
   - Slide a thumb across the d-pad for diagonals, or roll it from one face button to the next. Each press is held at least 60 ms so the game never misses a quick tap.
   - The controller is on by default; 🎮 switches to archive.org's player and back, remembered per game.
 - **Top rated** sort: games are ranked by archive.org's own reviews. Each score is blended with the average in proportion to how few people rated it, so one 5-star review can't top the list. Cards show each game's rating, such as ★ 4.8 (13).
@@ -36,7 +37,7 @@ Then open http://localhost:8000.
 
 ## Limits
 
-- Touch controls cover DOS games and the eight consoles above. Other platforms, such as the C64, Amiga, Apple II and arcade, run in archive.org's own emulator inside a cross-origin frame, so this app can't add touch controls or an on-screen keyboard to them, and they need a hardware keyboard on iPad.
+- Touch controls cover DOS games and the consoles above; ColecoVision, Atari 5200 (keypads) and PlayStation (needs a BIOS) still use archive.org's player. Other platforms, such as the C64, Amiga, Apple II and arcade, run in archive.org's own emulator inside a cross-origin frame, so this app can't add touch controls or an on-screen keyboard to them, and they need a hardware keyboard on iPad.
 - If EmulatorJS can't start a console game, Retro Shelf switches to archive.org's player.
 - Some DOS games may not start in touch mode, such as CD-ROM games or ones with unusual setups. If js-dos can't start a game, Retro Shelf switches to archive.org's player.
 

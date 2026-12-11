@@ -43,7 +43,8 @@ It also notes the feelings that matter here:
 | 7. Browse archive.org's collections; Flash removed | `34c37c6` | 9 | 8 | 9 | 9 |
 | 8. Only playable games and collections | `dbb964e` | 9 | 8 | 9 | 9 |
 | 9. Console controller; Lighthouse speed fixes | `e841e0c` | 9 | 9 | 9 | 9 |
-| 10. Sound on iPhone; controller game no longer frozen | this commit | 9 | 9 | 9 | 9 |
+| 10. Sound on iPhone; controller game no longer frozen | `f79f241` | 9 | 9 | 9 | 9 |
+| 11. Button playtest; 6-button Genesis; more consoles; safe areas; console-style pads | this commit | 9 | 9 | 9 | 9 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -328,7 +329,7 @@ Controller, in WebKit at iPhone 14 Pro Max and iPad Pro 11 sizes (an emulated de
 - Delight: tapping a console game now gives a controller instead of a picture you can't touch.
 - Risk: sound on iPhone starts on the first press of a controller button; if a game stays silent, that's where to look.
 
-## Build 10: Sound on iPhone; controller game no longer frozen (this commit)
+## Build 10: Sound on iPhone; controller game no longer frozen (`f79f241`)
 
 **From the person playing**
 - "on my iphone, I don't hear any sound"
@@ -353,3 +354,45 @@ Controller, in WebKit at iPhone 14 Pro Max and iPad Pro 11 sizes (an emulated de
 
 **Ratings**
 - Fun stays 9 if this holds on the phone. Build 9 on an iPhone was 2 for SNES, a frozen screen, so this fix is what the controller depends on.
+
+## Build 11: Button playtest; 6-button Genesis; more consoles; safe areas; console-style pads (this commit)
+
+**From the person playing**
+- "do a playtest on sega, snes and nes games and make sure the buttons do what they're supposed to do in every game"
+- "can't press the r button on snes because the other buttons are on top" (landscape: Retro Shelf's button bar sat on R).
+- "when added as a home screen app on iphone" the game ran under the status bar and the controller stopped short of the bottom; "the left control is actually cut off here due to the camera inset" in landscape.
+- "just got an undefined trying to load super mario bros for snes again": EmulatorJS's own "Click to resume Emulator" popup, which has no title.
+- "no controller showing for turbo graphics 16".
+- "this is on sega in portrait … can you make it look more like the actual game pad. in landscape, it doesn't look bad the way that it is".
+
+**How the buttons were checked**
+
+What a button does is fixed per console, not per game: the controller sends, say, SNES A, and every SNES game gets what a real pad sends. Each button was pressed on the on-screen controller with a touch event, and the result read back from the console's own memory in a save state.
+
+| Console | Read from | Result |
+|---|---|---|
+| SNES | Controller port registers $4218–$4219 (Super Mario World) | All 12 correct (↑ ↓ ← →, X Y A B, Select, Start, L, R). Every miss in 36 presses came while the game had switched the SNES's automatic pad read off ($4200 bit 0), as it does between screens; a real pad is ignored then too. |
+| NES | Super Mario Bros. 3's held-buttons byte $17 | All 8 correct. |
+| Genesis | Console pad byte $FFA278 and Street Fighter II's attack byte $FF81DF | ↑ ↓ ← →, A, B, C, Start on the right bits. X, Y, Z are the three punches (01, 02, 04) and A, B, C the three kicks (10, 20, 40), as the game assigns them. |
+| Genesis | archive.org's "Controller Test" program | Prints the right name for ↑ ↓ ← →, A, B, C, Start. |
+| Master System | Alex Kidd's pad byte | ↑ ↓ ← → 01 02 04 08, button 1 10, button 2 20: the console's port layout. |
+| Game Gear | Pac-Man's pad byte $FF0101 | ↑ ↓ ← →, 1, 2 and Start 80 all correct, after the fix below. |
+
+Street Fighter II was also played from the title through mode select and Player Select into a fight with Start and A.
+
+**Found and fixed**
+- **Genesis had no X, Y, Z.** Six-button games such as Street Fighter II use all six. The Genesis pad now has X, Y, Z above A, B, C, mapped as Genesis Plus GX reads them (checked in its source: X, Y, Z are RetroPad L, X, R; Mode is Select).
+- **Game Gear games showed a black screen.** archive.org names Game Gear files `.bin`, and the core picks the console from the extension, so they ran as the wrong console. The file is now passed as `game.gg` (`game.sms` for the Master System, `game.sg` for the SG-1000).
+- **The Master System had no Pause.** Added; the core treats Start as the console's Pause button.
+- **R was under the button bar in landscape.** L and R now sit below it.
+- **Safe areas.** Retro Shelf measures the notch, camera and home-indicator margins and its bar's position, and passes them to `console.html`, which a framed page can't read for itself. Upright, the game starts below the status bar and buttons, and the controller fills down to the home indicator. Sideways, the d-pad and buttons stay clear of the camera. Checked with iPhone 14 Pro Max margins (59 px top, 34 px bottom upright; 59 px each side sideways): nothing enters a margin or sits under the bar.
+- **EmulatorJS's "undefined" popup is hidden.** Retro Shelf's "Tap anywhere to start" hint does the same job. The page also no longer cancels touches, which stopped Safari's taps from turning into clicks.
+- **More consoles.** archive.org files many console games under other emulator names: `megadriv` (2,031 European Mega Drive) and `megadrij`, `smsj`, `tg16` (312 TurboGrafx-16), `gameboy` (255), `gbcolor` (390), `ngpc` (236), `lynx` (97), `sg1000` (118). All now get the controller. Their button numbers match EmulatorJS's own tables. Each booted and drew its game: Super Mario Bros. (TG16 port), Tetris, Super Mario Land 2 DX, SNK vs. Capcom, Ms. Pac-Man (Lynx), Space Invaders (SG-1000), Daze Before Christmas (Mega Drive), Triple Trouble (Master System).
+- **Console-style pads upright.** Genesis: black body, black buttons, round d-pad base, 6-button layout. NES: gray body, black face panel, red B and A in gray bezels, red labels. SNES keeps its gray body and coloured diamond. Game Boy: warm gray with magenta B and A. GBA: indigo. TurboGrafx: white. Sideways is unchanged, as asked.
+
+**Not covered**
+- ColecoVision and Atari 5200 need a number keypad, and PlayStation needs a BIOS file, so they stay on archive.org's player.
+- Sideways, the top-right corner of the picture sits under Retro Shelf's button bar; clearing it would shrink the picture a lot on an iPhone.
+
+**Ratings**
+- Come back 9, Fun 9, Ease 9, Fit 9. Six-button fighting games and Game Gear games now work. The controller fits the iPhone's shape upright and sideways, and looks like each console's pad.
