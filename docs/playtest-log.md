@@ -55,7 +55,8 @@ It also notes the feelings that matter here:
 | 19. Write numbers on the screen in DOS games | `8c422e6` | 10 | 10 | 9 | 9 |
 | 20. Write or type names and other text | `aef70c7` | 10 | 10 | 10 | 9 |
 | 21. Players load fresh after updates; cancelled strokes still count | `952011d` | 10 | 10 | 10 | 9 |
-| 22. Ink follows the finger through Safari's stroke cancel | this commit | 10 | 10 | 10 | 9 |
+| 22. Ink follows the finger through Safari's stroke cancel | `7d8ae8d` | 10 | 10 | 10 | 9 |
+| 23. Typing in the write box stays in the box | this commit | 10 | 10 | 10 | 9 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -581,7 +582,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** unchanged. Not yet played by a person.
 
-## Build 22: Ink follows the finger through Safari's stroke cancel (this commit)
+## Build 22: Ink follows the finger through Safari's stroke cancel (`7d8ae8d`)
 
 **From the person playing:** "when I do the numbers like 20, it'll draw like 4 or 5 pixels and then just stop. why?"
 
@@ -592,5 +593,17 @@ Street Fighter II was also played from the title through mode select and Player 
 **Checks** (WebKit, iPhone 14 Pro Max, Oregon Trail): a one-stroke "2" with a pointercancel injected mid-stroke, then a "0", read as "20" and typed 2 and 0, with no clicks during the ink; a real tap still clicked once.
 
 **Not covered:** the test browser can't produce real finger strokes, so this needs trying on the phone.
+
+**Ratings:** unchanged. Not yet played by a person.
+
+## Build 23: Typing in the write box stays in the box (this commit)
+
+**From the person playing:** "when I type into the box, nothing happens in that modal. however, what i typed does show when I click on type and enter"
+
+**Cause:** Retro Shelf forwards hardware-style key presses to the DOS game so a keyboard plays it, and did so while focus was in the write box too. Each letter went into the game behind the box, and Type + Enter then sent an empty box plus Enter.
+
+**Change:** keys typed into a text box (`input`, `textarea`, `select`) are no longer forwarded.
+
+**Checks** (WebKit, iPhone 14 Pro Max, Carmen Sandiego): typing "Brian" with real key presses showed "Brian" in the box with no keys sent to the game; Type + Enter then sent Shift+B, R, I, A, N, Enter and "Brian" appeared at the prompt.
 
 **Ratings:** unchanged. Not yet played by a person.

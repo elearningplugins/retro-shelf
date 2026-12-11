@@ -1232,6 +1232,8 @@ $('player').addEventListener('pointerdown', wakeBar);
 /** In touch mode a hardware keyboard reaches the game even after a tap on Retro Shelf's own buttons. */
 function forwardKey(e, pressed) {
   if (!touch.on || !current || e.metaKey) return false;
+  // Typing in a text box, such as the write-or-type box, stays in the box.
+  if (e.target && e.target.matches && e.target.matches('input, textarea, select')) return false;
   const code = hardwareCode(e.code);
   if (!code) return false;
   e.preventDefault();
