@@ -509,6 +509,29 @@ async function fetchMeta(id) {
 const TOUCH_FIRST_RE = /carmen[\W_]*sandiego|oregon[\W_]*trail/i;
 /** Point-and-click games among them, which start in tap mode: the whole picture, no d-pad. */
 const TAP_FIRST_RE = /deluxe|oregon[\W_]*trail|[\W_]cd([\W_]|$)|in[\W_]+space/i;
+/** MobyGames labels on archive.org pages that say how a DOS game is played, checked most specific first: interface, then gameplay, then genre. */
+const LABEL_CONTROLS = [
+  ['mobygames_interface', { 'point and select': 'tap', 'direct control': 'pad', 'text parser': 'pad' }],
+  ['mobygames_gameplay', { arcade: 'pad', platform: 'pad', shooter: 'pad', fighting: 'pad', "beat 'em up / brawler": 'pad', 'martial arts': 'pad', 'falling block puzzle': 'pad', 'vehicle simulator': 'pad', 'vehicular combat simulator': 'pad', 'graphic adventure': 'tap', 'managerial / business simulation': 'tap', 'board game': 'tap', 'turn-based strategy': 'tap', wargame: 'tap', 'real-time strategy': 'tap' }],
+  ['mobygames_genre', { action: 'pad', 'racing / driving': 'pad', sports: 'pad', 'role-playing (rpg)': 'pad', educational: 'tap', 'strategy/tactics': 'tap', adventure: 'tap', simulation: 'tap', puzzle: 'tap' }],
+];
+
+/** The control style a DOS game's MobyGames labels point to, or '' when it has none that say. */
+function controlsFromLabels(meta) {
+  const interfaces = [].concat(meta.mobygames_interface || []).join(',').toLowerCase();
+  // A game that can be pointed and clicked plays best by tapping, even if it also has direct control.
+  if (interfaces.includes('point and select')) return 'tap';
+  let found = '';
+  for (const [field, map] of LABEL_CONTROLS) {
+    const values = [].concat(meta[field] || []).flatMap((v) => String(v).split(',')).map((v) => v.trim().toLowerCase());
+    found = values.map((v) => map[v]).find(Boolean) || '';
+    if (found) break;
+  }
+  // Before about 1988 few DOS games used a mouse, so a game the labels call tap-friendly is still played with keys.
+  const year = Number(String(meta.year || meta.date || '').slice(0, 4));
+  if (found === 'tap' && year && year < 1988) return 'pad';
+  return found;
+}
 /** Touch control styles, in the order 🎮 cycles through them; '' is archive.org's own player. */
 const TOUCH_MODES = ['pad', 'tap', ''];
 /** js-dos key codes, which follow GLFW: letters and digits are their ASCII codes. */
@@ -556,8 +579,8 @@ function touchModeFor(d, meta) {
   if (!isDos(meta) || !meta.emulator_start) return '';
   if (saved !== null) return saved === '1' ? 'pad' : saved === '0' ? '' : saved;
   const name = `${d.title} ${d.identifier} ${asList(meta.title).join(' ')}`;
-  if (!TOUCH_FIRST_RE.test(name)) return '';
-  return TAP_FIRST_RE.test(name) ? 'tap' : 'pad';
+  if (TOUCH_FIRST_RE.test(name)) return TAP_FIRST_RE.test(name) ? 'tap' : 'pad';
+  return controlsFromLabels(meta);
 }
 
 /** Finds the game's zip, the file archive.org's DOSBox mounts as drive C. */

@@ -61,7 +61,8 @@ It also notes the feelings that matter here:
 | 25. Draw a big X to clear a text box | `a515f51` | 10 | 10 | 9 | 10 |
 | 26. No "Open on archive.org", Start over for DOS | `8f6131c` | 10 | 10 | 10 | 10 |
 | 27. The screen size item says what it does | `9a86007` | 10 | 10 | 10 | 10 |
-| 28. A controls chooser instead of blind cycling | this commit | 10 | 10 | 10 | 10 |
+| 28. A controls chooser instead of blind cycling | `b49ca65` | 10 | 10 | 10 | 10 |
+| 29. DOS games start with controls their labels suggest | this commit | 10 | 10 | 9 | 9 |
 
 Builds 1 and 2 were rated afterwards, from the tests run when they were built.
 
@@ -653,7 +654,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** Ease 10. Not yet played by a person.
 
-## Build 28: A controls chooser instead of blind cycling (this commit)
+## Build 28: A controls chooser instead of blind cycling (`b49ca65`)
 
 **From the person playing:** "do we even need change controls?", then "build the chooser".
 
@@ -662,3 +663,13 @@ Street Fighter II was also played from the title through mode select and Player 
 **Checks** (WebKit, iPhone 14 Pro Max): Oregon Trail menu shows "Controls: Tap the screen"; the chooser ticks Tap the screen; Back returns to the menu; Gamepad switches in place and the menu then reads "Controls: Gamepad"; archive.org's player loads its embed; Sunday (NES) with the controller on shows no controls item.
 
 **Ratings:** Ease 10. Not yet played by a person.
+
+## Build 29: DOS games start with controls their labels suggest (this commit)
+
+**From the person playing:** noticed archive.org pages describe games, and asked whether that could tell Retro Shelf which controls fit; "yes build it".
+
+**Change:** archive.org has no per-game key or controller list, but most DOS pages carry MobyGames labels (genre, gameplay, interface). A game Retro Shelf doesn't already know now starts from them: "Point and Select" and games like graphic adventures, strategy, board games and educational titles start in Tap the screen; "Direct Control", arcade, platform, shooter, racing and fighting games start with the Gamepad. Tap-style games from before 1988, when few DOS games used a mouse, get the Gamepad. Games without labels still open in archive.org's player, and the controls chooser and any saved choice still win.
+
+**Checks:** of the 300 most-played DOS games, 90 start in tap, 147 with the gamepad and 63 in archive.org's player. In WebKit (iPhone 14 Pro Max), Prince of Persia opened with the gamepad, SimCity in tap, and Hugo 3 (no labels) in archive.org's player.
+
+**Ratings:** Ease 9 (some guesses will be wrong: Number Munchers is labelled educational and starts in tap though it is played with arrows). Fit 9 (the gamepad has no Shift, which Prince of Persia uses to grab ledges). Not yet played by a person.
