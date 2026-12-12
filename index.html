@@ -90,6 +90,8 @@
   #player.menu #playerBar { display: grid; grid-template-columns: 1fr; gap: 10px; position: absolute; z-index: 3; left: 50%; top: 50%; right: auto; transform: translate(-50%, -50%); width: min(300px, 80vw); max-height: calc(100% - 32px); overflow-y: auto; opacity: 1; }
   @media (orientation: landscape) { #player.menu #playerBar { grid-template-columns: 1fr 1fr; width: min(620px, 92vw); } }
   #player.menu #playerBar .menu-only { display: flex; }
+  /* Swapping controller buttons is offered only once a Bluetooth controller has been used. */
+  #player.menu #playerBar #pSwap:not(.seen) { display: none; }
   #player.menu #playerBar > * { width: 100%; height: 50px; border-radius: 25px; display: flex; align-items: center; gap: 14px; padding: 0 20px; box-sizing: border-box; font: 600 16px -apple-system, BlinkMacSystemFont, sans-serif; background: #8d89a0; color: #fff; box-shadow: 0 3px 0 rgba(0,0,0,.3), inset 0 2px 0 rgba(255,255,255,.3); }
   #player.menu #playerBar > [hidden] { display: none; }
   #player.menu #playerBar > *::after { content: attr(data-label); }
@@ -198,6 +200,7 @@
     <button id="pSize" title="Change screen size" data-label="Screen size">⤢</button>
     <button id="pStar" aria-pressed="false" title="Favorite" data-label="Favorite">☆</button>
     <button id="pRestart" class="menu-only" title="Start over" data-label="Start over">↺</button>
+    <button id="pSwap" class="menu-only" aria-pressed="false" title="Swap controller buttons" data-label="Swap controller buttons">⇄</button>
     <button id="pClose" title="Back to shelf" data-label="Back to the shelf">✕</button>
   </div>
   <div id="padBody"></div>
@@ -569,12 +572,12 @@ const KB_ROWS = [
   ['Esc:Esc', 'Tab:Tab', 'Fn:Fn', 'Space:Space:w4', 'Left:◀', 'Up:▲', 'Down:▼', 'Right:▶', 'Hide:⌨︎▾'],
 ];
 
-let touch = { on: false, console: false, mode: '', meta: null, kbOpen: false, shift: false, fn: false };
+let touch = { on: false, console: false, mode: '', meta: null, kbOpen: false, shift: false, fn: false, controller: false };
 
 function isDos(meta) { return /^dosbox/.test((meta && meta.emulator) || ''); }
 
 /** Bumped with each player change, so a phone that cached the old console.html or touch.html loads the new one. */
-const PLAYER_VERSION = '39';
+const PLAYER_VERSION = '40';
 
 /** Consoles console.html runs with Retro Shelf's own controller: archive.org's emulator names, several per console, and the controller each gets. */
 const CONSOLE_SYSTEMS = { snes: 'snes', nes: 'nes', genesis: 'genesis', megadriv: 'genesis', megadrij: 'genesis', sms: 'sms', smsj: 'sms', sg1000: 'sg1000', gamegear: 'gamegear', gba: 'gba', gameboy: 'gb', gbcolor: 'gb', tg16: 'pce', ngpc: 'ngp', lynx: 'lynx', a2600: 'a2600', a7800: 'a7800', psx: 'psx' };
@@ -634,6 +637,27 @@ function sendKey(code, pressed) {
   if (w && w.ci && code) w.ci.sendKeyEvent(code, pressed);
 }
 
+/** The swap setting's key: DOS games share one, each console has its own. */
+function swapKey() {
+  const src = ($('frame') && $('frame').getAttribute('src')) || '';
+  const system = src.startsWith('console.html') ? new URLSearchParams(src.split('#')[1] || '').get('system') : 'dos';
+  return `padSwap:${system}`;
+}
+function syncSwap() {
+  const on = localStorage.getItem(swapKey()) === '1';
+  $('pSwap').setAttribute('aria-pressed', String(on));
+  $('pSwap').dataset.label = on ? 'Controller buttons swapped ✓' : 'Swap controller buttons';
+}
+/** Called by a player frame the first time a Bluetooth controller is used, so the menu offers the swap. */
+window.controllerSeen = () => { $('pSwap').classList.add('seen'); syncSwap(); };
+/** Called by touch.html when a controller takes over from the touch controls, or a finger takes over again. */
+window.dosController = (on) => {
+  if (on) window.controllerSeen();
+  if (touch.controller === on) return;
+  touch.controller = on;
+  layoutTouch();
+};
+
 /** Called by touch.html when the emulator is ready or can't start. */
 window.touchStatus = (win, state, detail) => {
   const frame = $('frame');
@@ -676,7 +700,7 @@ function layoutTouch() {
   $('pWrite').hidden = false;
   $('pClear').hidden = false;
   // Pad mode looks like the console controller: no bar, a MENU pill, and upright a controller body.
-  const padLook = touch.mode === 'pad' && !touch.kbOpen;
+  const padLook = touch.mode === 'pad' && !touch.kbOpen && !touch.controller;
   $('player').classList.toggle('dospad', padLook);
   $('player').classList.toggle('menued', padLook);
   $('player').classList.toggle('upright', H > W);
@@ -691,7 +715,8 @@ function layoutTouch() {
     $('kb').classList.add('show');
     return;
   }
-  if (touch.mode === 'tap') {
+  // A Bluetooth controller replaces the on-screen pad, so the game fills the screen as in tap mode.
+  if (touch.mode === 'tap' || touch.controller) {
     // The game fills the screen inside the safe margins, so its edges never sit under the notch, camera or home indicator.
     const edge = safeInsets();
     frame.style.cssText = `inset:auto;left:${edge.left}px;top:${edge.top}px;width:${W - edge.left - edge.right}px;height:${H - edge.top - edge.bottom}px;`;
@@ -839,6 +864,7 @@ async function startGame(d, meta, mode) {
   touch.shift = false;
   touch.fn = false;
   touch.mode = '';
+  touch.controller = false;
   $('player').classList.remove('touch');
   ['dpad', 'btns', 'kb'].forEach((id) => $(id).classList.remove('show'));
   $('pKb').hidden = true;
@@ -992,6 +1018,7 @@ function updateSizeLabel() {
 
 window.openConsoleMenu = () => {
   menuOpenedAt = Date.now();
+  syncSwap();
   updateSizeLabel();
   $('player').classList.add('menu');
   const w = consoleWindow();
@@ -1334,6 +1361,12 @@ $('writeCancel').addEventListener('click', closeWrite);
 $('writeType').addEventListener('click', () => sendWrite(false));
 $('writeSheet').addEventListener('submit', (e) => { e.preventDefault(); sendWrite(true); });
 $('pillMenu').addEventListener('click', () => window.openConsoleMenu());
+$('pSwap').addEventListener('click', () => {
+  localStorage.setItem(swapKey(), localStorage.getItem(swapKey()) === '1' ? '0' : '1');
+  syncSwap();
+  const w = $('frame') && $('frame').contentWindow;
+  if (w && w.padSettingsChanged) try { w.padSettingsChanged(); } catch {}
+});
 $('pMenu').addEventListener('click', () => window.openConsoleMenu());
 $('menuShade').addEventListener('click', () => { if (Date.now() - menuOpenedAt > 400) closeConsoleMenu(); });
 $('pResume').addEventListener('click', () => closeConsoleMenu());

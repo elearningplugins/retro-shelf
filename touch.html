@@ -23,8 +23,9 @@
 <div id="dos"></div>
 <div id="status">Loading the game…</div>
 <canvas id="ink"></canvas>
-<script src="audio-unlock.js?v=39"></script>
-<script src="digits.js?v=39"></script>
+<script src="audio-unlock.js?v=40"></script>
+<script src="digits.js?v=40"></script>
+<script src="gamepad.js?v=40"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/js-dos.js"></script>
 <script>
 const EMULATORS = 'https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/emulators/';
@@ -65,8 +66,8 @@ async function start() {
       if (event !== 'ci-ready') return;
       clearTimeout(timer);
       window.ci = ci;
-      Digits.load('digits-model.json?v=39').catch(() => {});
-      Digits.loadLetters('letters-model.json?v=39').catch(() => {});
+      Digits.load('digits-model.json?v=40').catch(() => {});
+      Digits.loadLetters('letters-model.json?v=40').catch(() => {});
       showInkTip();
       document.getElementById('status').remove();
       report('ready');
@@ -459,6 +460,31 @@ function mousePointer(e, ci, at) {
     setTimeout(() => ci.sendMouseButton(button, false), Math.max(0, MIN_CLICK_MS - (Date.now() - pressedAt)));
   }
 }
+/** DOS keys for each standard controller button: ✕ Enter, ○ Space, □ Ctrl, △ Alt (the usual fire and jump keys), L1 Shift, R1 Tab, L2 Y, R2 N, Create Esc, Options Enter, and the d-pad or left stick as the arrows. */
+const PAD_KEYS = { 0: 257, 1: 32, 2: 341, 3: 342, 4: 340, 5: 258, 6: 89, 7: 78, 8: 256, 9: 257, 12: 265, 13: 264, 14: 263, 15: 262 };
+const padHeld = new Map();
+let padActive = false;
+/** Tells Retro Shelf a controller is in use, or that a finger took over again, so it can hide or bring back the touch controls. */
+function setPadActive(on) {
+  if (padActive === on) return;
+  padActive = on;
+  if (window.parent !== window && typeof window.parent.dosController === 'function') window.parent.dosController(on);
+}
+window.padSettingsChanged = () => { try { RetroPad.setSwap(localStorage.getItem('padSwap:dos') === '1'); } catch {} };
+window.padSettingsChanged();
+RetroPad.listen((std, down) => {
+  const ci = window.ci;
+  if (!ci) return;
+  if (down) setPadActive(true);
+  const code = PAD_KEYS[std];
+  if (code === undefined) return;
+  // Two controller buttons can hold the same key (✕ and Options both Enter), which lets go only when both are up.
+  const count = Math.max(0, (padHeld.get(code) || 0) + (down ? 1 : -1));
+  padHeld.set(code, count);
+  if (down && count === 1) ci.sendKeyEvent(code, true);
+  else if (!down && count === 0) ci.sendKeyEvent(code, false);
+});
+window.addEventListener('pointerdown', () => setPadActive(false), true);
 ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].forEach((t) => window.addEventListener(t, onPointer, { capture: true, passive: false }));
 ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach((t) => window.addEventListener(t, onTouch, { capture: true, passive: false }));
 ['mousedown', 'mousemove', 'mouseup', 'click', 'contextmenu'].forEach((t) => window.addEventListener(t, (e) => { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); }, { capture: true, passive: false }));

@@ -909,7 +909,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** Fit 8, Ease 8. Not yet played by a person.
 
-## Build 45: Responsive audit follow-ups (this commit)
+## Build 45: Responsive audit follow-ups (`818d4f7`)
 
 **Full audit of build 44:** 12 game types × 32 sizes × WebKit and Chrome (768 cells). The before and after grid is in `~/Documents/retro-shelf-study/responsive/`.
 - Median game size went from 83-98% to 98-100% of the biggest that fits. Phones and iPads sideways went from 48-83% to 53-100%, and the smallest from 22-36% to 30-43% (iPad Split View).
@@ -928,3 +928,42 @@ Street Fighter II was also played from the title through mode select and Player 
 - Keyboard keys on the smallest upright phones are 28-29 points wide, as before.
 
 **Ratings:** Fit 9, Ease 8. Not yet played by a person.
+
+## Build 46: Bluetooth controllers, locks inside their buttons (this commit)
+
+**Change:**
+- New `gamepad.js` reads Bluetooth controllers (PS5, Xbox, Switch Pro, 8BitDo) in the browser's standard layout. It is used by the console and DOS players.
+- Buttons are mapped by place, as on each console's own pad. On SNES, ✕ is B, ○ is A, □ is Y and △ is X.
+- The left stick works as the d-pad.
+- Controllers are hidden from EmulatorJS, MAME and js-dos, so their own default layouts never apply and presses never double. EmulatorJS's default would have put ✕ on the SNES A.
+- While a controller is in use, the touch controls step aside and the game takes the screen; a touch brings them back. A small MENU stays.
+- MENU gains **Swap controller buttons** once a controller has been used. It is remembered per console. PLAYER_VERSION 40.
+- **Locked buttons:** the glow and the 🔒 badge are now drawn inside the button, after a person noticed a locked button's glow covering part of the game. Before, the glow sat 3 px outside the button and the badge 10 px past its corner, and the layout didn't count either.
+- **Six-button pads:** arcade and Genesis six-button pads have six 62 px buttons, 4 px apart. Before, arcade buttons overlapped and Genesis X Y Z were 39 px on phones.
+
+**Checks:** a fake standard-layout PS5 controller in headless WebKit (iPhone 15 Pro landscape) and Chrome (iPad Pro 11 landscape), across 25 games:
+- **Consoles:** SNES, 2× NES, Genesis 3- and 6-button, GBA, Game Boy, Game Boy Color, TurboGrafx-16, Neo Geo Pocket, Lynx, Master System, SG-1000, Game Gear, Atari 2600 and 7800.
+- **LCD and arcade:** Tiger Sonic, Metal Slug, Joust, 1943, Marvel Super Heroes (6 buttons).
+- **DOS:** Prince of Persia, Oregon Trail Deluxe, Pac-Man, Wolfenstein 3D.
+
+Results:
+- Every button reached the intended console button or key.
+- The stick moved right.
+- No emulator saw the controller.
+- MENU stayed on screen and off the game.
+- A touch brought the controls back.
+- Game picture with a controller:
+  - iPad: 810 → 1042 px wide.
+  - iPhone sideways: 422 → 457 px (full height).
+  - DOS: 440 → 734 px wide on iPhone and the full 1194 × 834 screen on iPad.
+- Swap: hidden until a controller was used. Then ✕ became A and □ became X, and the setting was saved.
+
+**Locked-buttons audit:** 11 console and arcade layouts × 32 sizes × WebKit and Chrome, 704 cells, with every face and shoulder button locked. The grid is in `~/Documents/retro-shelf-study/responsive-locks/`.
+- **Old lock style:** 28 of 32 SNES cells had a lock glow or badge over the game, off the screen or under the notch.
+- **New lock style:** no cell has a problem with the locks.
+- **Six-button pads:** the first full run found 64 cells where Marvel Super Heroes' six arcade buttons overlapped. It also found 14 cells warning that the Genesis Street Fighter II X Y Z were under 44 px.
+- **Final run:** no issues and no warnings in all 704 cells.
+
+**Not checked:** a real controller on a real iPhone or iPad. iOS has supported the DualSense since 14.5, but no one has tried one with Retro Shelf yet.
+
+**Ratings:** Fun 9, Ease 9, Fit 10 with a controller. Not yet played by a person.

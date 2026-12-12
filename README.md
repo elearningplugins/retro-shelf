@@ -23,6 +23,12 @@ A home-screen web app for finding and playing [Internet Archive Software Library
   - Everything stays clear of the iPhone's notch, camera and home indicator, and of Retro Shelf's button bar, including when added to the Home Screen.
   - Slide a thumb across the d-pad for diagonals, or roll it from one face button to the next. Each press is held at least 60 ms so the game never misses a quick tap.
   - The controller is on by default; 🎮 switches to archive.org's player and back, remembered per game.
+- **Bluetooth controllers** (PS5, PS4, Xbox, Switch Pro, 8BitDo and others iOS supports) work in every game that has Retro Shelf's controls: pair it in Settings, start a game, then press any button.
+  - `gamepad.js` reads the browser's standard layout and maps buttons by place, as on the console's own pad. On SNES, bottom (✕) is B, right (○) is A, left (□) is Y and top (△) is X. NES, Game Boy and similar get B on the bottom and A on the right. Genesis has A B C on left, bottom, right. Arcade games with six buttons get punches on □ △ R1 and kicks on ✕ ○ R2. The left stick works as the d-pad. Options is Start and Create is Select (Coin in arcade games).
+  - DOS games get ✕ Enter, ○ Space, □ Ctrl, △ Alt, L1 Shift, R1 Tab, L2 Y, R2 N, Create Esc and Options Enter, with the d-pad or stick as the arrow keys.
+  - While a controller is in use, the touch controls step aside and the game takes the screen. A small MENU stays (the bar in DOS games). Touching the screen brings the touch controls back.
+  - After a controller has been used, MENU offers **Swap controller buttons** (⇄): it trades bottom with right and left with top, remembered per console, for players who want buttons by their letters.
+  - The emulators' own controller support is turned off, so presses never double. Safari still needs one tap on the screen to start a game's sound.
 - **Top rated** sort: games are ranked by archive.org's own reviews. Each score is blended with the average in proportion to how few people rated it, so one 5-star review can't top the list. Cards show each game's rating, such as ★ 4.8 (13).
 - Star favorites; recently played games are kept too, both in the browser's local storage.
 - Paste any `archive.org/details/...` link into the search box to play that item directly.
