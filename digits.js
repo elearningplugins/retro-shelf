@@ -3,6 +3,8 @@
   let net = null;
   /** Retro Shelf also loads a 26-letter model of the same shape, kept apart from the digit one. */
   let letterNet = null;
+  /** A word reader that follows the pen's path, for letters written close or joined, where splitting into letters fails. */
+  let wordNet = null;
 
   function b64ToInt8(s) {
     const bin = atob(s), out = new Int8Array(bin.length);
@@ -23,6 +25,20 @@
     const out = {};
     for (const k in m) out[k] = { w: tensor(m[k]), shape: m[k].shape };
     letterNet = out;
+  }
+
+  /** Loads the word reader: float32 weights for two two-way LSTM layers and the output layer, packed in training order. */
+  async function loadWords(url) {
+    const m = await (await fetch(url)).json();
+    const bin = atob(m.weights), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const all = new Float32Array(bytes.buffer), w = {};
+    let at = 0;
+    const take = (n) => { const a = all.subarray(at, at + n); at += n; return a; };
+    m.layers.forEach(([inp, hid], li) => { for (const d of ['f', 'r']) w[`${li}${d}`] = { x: take(4 * hid * inp), h: take(4 * hid * hid), b: take(4 * hid), inp, hid }; });
+    const last = m.layers[m.layers.length - 1][1] * 2;
+    w.ow = take(m.classes * last); w.ob = take(m.classes);
+    wordNet = { w, layers: m.layers.length, classes: m.classes, out: last, step: m.step };
   }
 
   async function load(url) {
@@ -167,7 +183,6 @@
     return { text, value: +text, confidence, digits: groups.length };
   }
 
-  /** Reads strokes with both models: per character the digit and letter guesses with their probabilities, plus the letters' runner-up guesses for correcting. */
   /** Folds dots (the tops of i and j) into the character whose middle is nearest across, instead of reading them as characters of their own. */
   function joinDots(groups) {
     const box = (g) => { let t = Infinity, u = -Infinity; for (const s of g.strokes) for (const p of s) { t = Math.min(t, p.y); u = Math.max(u, p.y); } return { t, u }; };
@@ -205,16 +220,103 @@
     return out;
   }
 
-  /** Reads strokes as a word: dots and a, d, g, q stems joined to their letters. */
+  /** The letter-by-letter reading is kept only when no two letters overlap and each is read with at least this probability; on 600 held-out words this read 73.0% right, against 71.3% for the word reader alone and 45.0% for letters alone. */
+  const SURE = 0.9;
+
+  /** Reads strokes as a word: letters clearly apart and surely read go one at a time (dots and a, d, g, q stems joined to their letters); anything else goes to the word reader. */
   function readLetters(strokes, opt) {
     if (!letterNet) return '';
-    return joinStems(joinDots(groupStrokes(strokes, opt))).map((g) => {
+    const groups = joinStems(joinDots(groupStrokes(strokes, opt)));
+    let text = '', sure = 1;
+    for (const g of groups) {
       const pl = classify(rasterize(g.strokes), letterNet);
       let best = 0; for (let i = 1; i < pl.length; i++) if (pl[i] > pl[best]) best = i;
-      return String.fromCharCode(97 + best);
-    }).join('');
+      text += String.fromCharCode(97 + best); sure = Math.min(sure, pl[best]);
+    }
+    if (wordNet && (minGap(groups) < 0 || sure < SURE)) { const t = readTrace(strokes); if (t) return t; }
+    return text;
   }
 
+  /** Smallest gap between neighbouring groups as a share of the writing's height (Infinity for one group). */
+  function minGap(groups) {
+    let t = Infinity, u = -Infinity;
+    for (const g of groups) for (const s of g.strokes) for (const p of s) { t = Math.min(t, p.y); u = Math.max(u, p.y); }
+    const H = Math.max(1, u - t);
+    let m = Infinity;
+    for (let i = 1; i < groups.length; i++) m = Math.min(m, (groups[i].a - groups[i - 1].b) / H);
+    return m;
+  }
+
+  /** Turns strokes into per-point features for the word reader: resampled evenly, centred on the ink and scaled by its vertical spread. */
+  function wordFeatures(strokes, step) {
+    let len = 0, sx = 0, sy = 0, syy = 0;
+    for (const st of strokes) for (let i = 1; i < st.length; i++) { const a = st[i - 1], b = st[i]; const l = Math.hypot(b.x - a.x, b.y - a.y); len += l; sx += (a.x + b.x) * l / 2; sy += (a.y + b.y) * l / 2; syy += (a.y * a.y + b.y * b.y + a.y * b.y) * l / 3; }
+    const pts = strokes.flat();
+    if (!pts.length) return null;
+    let cx, cy, sd;
+    if (len > 0) { cx = sx / len; cy = sy / len; sd = Math.sqrt(Math.max(1e-12, syy / len - cy * cy)); } else { cx = pts[0].x; cy = pts[0].y; sd = 1; }
+    const xs = pts.map((p) => p.x);
+    sd = Math.max(sd, (Math.max(...xs) - Math.min(...xs)) / 40, 1e-6);
+    const seq = [];
+    for (const st of strokes) {
+      const n = st.map((p) => ({ x: (p.x - cx) / sd, y: (p.y - cy) / sd }));
+      const out = [n[0]];
+      let carry = 0;
+      for (let i = 1; i < n.length; i++) {
+        const a = n[i - 1], b = n[i]; const l = Math.hypot(b.x - a.x, b.y - a.y); if (!l) continue;
+        let d = step - carry;
+        while (d <= l) { out.push({ x: a.x + (b.x - a.x) * d / l, y: a.y + (b.y - a.y) * d / l }); d += step; }
+        carry = l - (d - step);
+      }
+      if (n.length > 1) { const last = n[n.length - 1], prev = out[out.length - 1]; if (Math.hypot(last.x - prev.x, last.y - prev.y) > step * 0.3) out.push(last); }
+      out.forEach((p, i) => seq.push([p.x, p.y, i === out.length - 1 ? 1 : 0]));
+    }
+    const T = seq.length, f = new Float32Array(T * 8);
+    for (let t = 0; t < T; t++) {
+      const p = seq[t], p1 = seq[Math.min(T - 1, t + 1)], p2 = seq[Math.min(T - 1, t + 2)];
+      f.set([p[0], p[1], p1[0] - p[0], p1[1] - p[1], p2[0] - p[0], p2[1] - p[1], 1 - p[2], p[2]], t * 8);
+    }
+    return { f, T };
+  }
+
+  const sig = (v) => 1 / (1 + Math.exp(-v));
+  /** One direction of an LSTM over x [T x inp]; row t+1 of the result is the output at step t. */
+  function lstm(L, x, T, reverse) {
+    const { inp, hid } = L, h = new Float32Array((T + 1) * hid), c = new Float32Array(hid), g = new Float32Array(4 * hid);
+    for (let s = 0; s < T; s++) {
+      const t = reverse ? T - 1 - s : s, hp = s * hid, xo = t * inp;
+      for (let j = 0; j < 4 * hid; j++) { let v = L.b[j]; const xr = j * inp, hr = j * hid; for (let i = 0; i < inp; i++) v += L.x[xr + i] * x[xo + i]; for (let i = 0; i < hid; i++) v += L.h[hr + i] * h[hp + i]; g[j] = v; }
+      for (let j = 0; j < hid; j++) { c[j] = sig(g[hid + j]) * c[j] + sig(g[j]) * Math.tanh(g[2 * hid + j]); h[hp + hid + j] = sig(g[3 * hid + j]) * Math.tanh(c[j]); }
+    }
+    return h;
+  }
+
+  /** Reads strokes as one word by following the pen: two two-way LSTM layers, each followed by averaging time steps in pairs, then greedy CTC decoding. */
+  function readTrace(strokes) {
+    if (!wordNet) return '';
+    const feat = wordFeatures(strokes, wordNet.step);
+    if (!feat) return '';
+    let x = feat.f, T = feat.T;
+    for (let li = 0; li < wordNet.layers; li++) {
+      const F = wordNet.w[`${li}f`], R = wordNet.w[`${li}r`], hid = F.hid, wd = 2 * hid;
+      const hf = lstm(F, x, T, false), hr = lstm(R, x, T, true), y = new Float32Array(T * wd);
+      for (let t = 0; t < T; t++) for (let i = 0; i < hid; i++) { y[t * wd + i] = hf[(t + 1) * hid + i]; y[t * wd + hid + i] = hr[(T - t) * hid + i]; }
+      const T2 = Math.ceil(T / 2), o = new Float32Array(T2 * wd);
+      for (let t = 0; t < T2; t++) { const a = 2 * t, b = Math.min(T - 1, a + 1); for (let i = 0; i < wd; i++) o[t * wd + i] = a === b ? y[a * wd + i] : (y[a * wd + i] + y[b * wd + i]) / 2; }
+      x = o; T = T2;
+    }
+    const K = wordNet.classes, W = wordNet.out, blank = K - 1;
+    let text = '', prev = -1;
+    for (let t = 0; t < T; t++) {
+      let best = 0, m = -Infinity;
+      for (let k = 0; k < K; k++) { let s = wordNet.w.ob[k]; const r = k * W, o = t * W; for (let i = 0; i < W; i++) s += wordNet.w.ow[r + i] * x[o + i]; if (s > m) { m = s; best = k; } }
+      if (best !== prev && best !== blank) text += String.fromCharCode(97 + best);
+      prev = best;
+    }
+    return text;
+  }
+
+  /** Reads strokes with both models: per character the digit and letter guesses with their probabilities, plus the letters' runner-up guesses for correcting. */
   function readBoth(strokes, opt) {
     if (!net || !letterNet) return null;
     const groups = joinDots(groupStrokes(strokes, opt));
@@ -228,5 +330,5 @@
     });
   }
 
-  window.Digits = { load, loadLetters, read, readBoth, readLetters, classify, rasterize, groupStrokes, ready: () => !!net, lettersReady: () => !!letterNet };
+  window.Digits = { load, loadLetters, loadWords, read, readBoth, readLetters, readTrace, shape: (strokes, opt) => { const g = joinStems(joinDots(groupStrokes(strokes, opt))); return { groups: g.length, gap: minGap(g) }; }, wordsReady: () => !!wordNet, classify, rasterize, groupStrokes, ready: () => !!net, lettersReady: () => !!letterNet };
 })();

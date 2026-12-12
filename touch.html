@@ -23,9 +23,9 @@
 <div id="dos"></div>
 <div id="status">Loading the game…</div>
 <canvas id="ink"></canvas>
-<script src="audio-unlock.js?v=40"></script>
-<script src="digits.js?v=40"></script>
-<script src="gamepad.js?v=40"></script>
+<script src="audio-unlock.js?v=41"></script>
+<script src="digits.js?v=41"></script>
+<script src="gamepad.js?v=41"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/js-dos.js"></script>
 <script>
 const EMULATORS = 'https://cdn.jsdelivr.net/npm/js-dos@8.5.4/dist/emulators/';
@@ -66,8 +66,9 @@ async function start() {
       if (event !== 'ci-ready') return;
       clearTimeout(timer);
       window.ci = ci;
-      Digits.load('digits-model.json?v=40').catch(() => {});
-      Digits.loadLetters('letters-model.json?v=40').catch(() => {});
+      Digits.load('digits-model.json?v=41').catch(() => {});
+      Digits.loadLetters('letters-model.json?v=41').catch(() => {});
+      Digits.loadWords('words-model.json?v=41').catch(() => {});
       showInkTip();
       document.getElementById('status').remove();
       report('ready');

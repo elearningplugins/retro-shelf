@@ -929,7 +929,7 @@ Street Fighter II was also played from the title through mode select and Player 
 
 **Ratings:** Fit 9, Ease 8. Not yet played by a person.
 
-## Build 46: Bluetooth controllers, locks inside their buttons (this commit)
+## Build 46: Bluetooth controllers, locks inside their buttons (d8fa380)
 
 **Change:**
 - New `gamepad.js` reads Bluetooth controllers (PS5, Xbox, Switch Pro, 8BitDo) in the browser's standard layout. It is used by the console and DOS players.
@@ -967,3 +967,30 @@ Results:
 **Not checked:** a real controller on a real iPhone or iPad. iOS has supported the DualSense since 14.5, but no one has tried one with Retro Shelf yet.
 
 **Ratings:** Fun 9, Ease 9, Fit 10 with a controller. Not yet played by a person.
+
+## Build 47: A word reader for joined handwriting (this commit)
+
+**Change:**
+- New word reader in `digits.js` that follows the pen's path instead of splitting the writing into letters. It is two two-way LSTM layers (40 and 56 units) with CTC, in the Keras handwriting example's style, trained in plain JavaScript.
+- Training: 12,000 steps on words built from UJI Pen writers 1–50's letters (names, dictionary words and random letters, with varied spacing, slant and size). The best check, at step 10,000, is shipped as float32 in `words-model.json` (427 KB). Scripts are in `scripts/words/`.
+- **Choosing a reader:** the per-letter reader keeps a word only when no two letters overlap and every letter is read with at least 90% confidence. Anything else goes to the word reader. Number reading is unchanged.
+- No ClozeFormHandwriting student data is in the shipped weights. The fine-tune on it improved students' cursive a little (63.5% character error) but did worse on the "Brian" test, so it was left out.
+- PLAYER_VERSION 41.
+
+**Checks:** 600 held-out words from UJI writers 51–60, whom no model trained on, in headless WebKit:
+
+| Reader | Words exactly right |
+|---|---|
+| Letters one at a time (build 46) | 45.0% |
+| Word reader alone | 71.3% |
+| Both, as shipped | **73.0%** |
+
+- The same 73% held when letters were written 25, 60 or 120 px tall.
+- Switching on spacing alone did worse than the word reader alone: 66–69% at most cut-offs.
+- The word reader takes about 27 ms per word in WebKit (67 ms at most).
+- **Oregon Trail Deluxe, "Brian" written on the name screen** by 12 UJI writers at three spacings: 11 of 12 right at every spacing (spaced, close, touching), against 9, 10 and 7 of 12 in build 46. Writer 1 still gives BRLAN or BLAN. These writers are among the word reader's training writers, so this checks the whole path through the game more than it checks accuracy.
+- **Correction:** an earlier note said the word reader fails on spaced letters. That came from reading the saved samples' rows the wrong way round; it fails on one writer, at every spacing.
+
+**Not checked:** a person's handwriting on a real iPhone or iPad.
+
+**Ratings:** Fun 8, Ease 8, Fit 9 for writing names. Not yet played by a person.
